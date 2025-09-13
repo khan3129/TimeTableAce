@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { TimetableGrid, TimetableSlot } from "@/lib/types";
+import type { TimetableGrid } from "@/lib/types";
 import { Button } from "./ui/button";
-import { AlertTriangle, Download, Info } from "lucide-react";
+import { AlertTriangle, Download } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { ScrollArea } from "./ui/scroll-area";
 import { Card, CardContent } from "./ui/card";

@@ -21,6 +21,8 @@ export interface TimetableResult {
   timetable: TimetableGrid;
   rooms: string[];
   warnings: string[];
+  periodsPerDay: number;
+  daysPerWeek: number;
 }
 
 export interface TimetableConflict {

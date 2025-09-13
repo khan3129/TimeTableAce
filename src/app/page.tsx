@@ -1,21 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Bell, Book, Building, Calendar, Home, Search, Users } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DashboardStats } from "@/components/dashboard-stats";
 import { TimetableDisplay } from "@/components/timetable-display";
-import { TimetableForm } from "@/components/timetable-form";
+import { TimetableForm, type TimetableConstraints } from "@/components/timetable-form";
 import { StatusDisplay } from "@/components/status-display";
 import { ConflictResolver } from "@/components/conflict-resolver";
-import type { GenerationResult, TimetableGrid, TimetableInput } from "@/lib/types";
+import type { GenerationResult, TimetableInput, Faculty, Room, Batch, Subject } from "@/lib/types";
 import { generateTimetable } from "@/lib/solver";
 import { FacultiesManager } from "@/components/faculties-manager";
 import { RoomsManager } from "@/components/rooms-manager";
 import { BatchesManager } from "@/components/batches-manager";
 import { SubjectsManager } from "@/components/subjects-manager";
+import { collection, onSnapshot } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
 type NavItem = "Dashboard" | "Faculties" | "Rooms" | "Batches" | "Subjects" | "Timetable";
 type TimetableState = "form" | "generating" | "success" | "conflict" | "error";
@@ -35,10 +37,54 @@ export default function DashboardPage() {
   const [generationResult, setGenerationResult] = useState<GenerationResult | null>(null);
   const [progress, setProgress] = useState(0);
 
-  const handleGenerate = async (data: TimetableInput) => {
+  const [faculties, setFaculties] = useState<string[]>([]);
+  const [rooms, setRooms] = useState<string[]>([]);
+  const [batches, setBatches] = useState<string[]>([]);
+  const [subjects, setSubjects] = useState<string[]>([]);
+  const [isLoadingResources, setIsLoadingResources] = useState(true);
+
+  useEffect(() => {
+    const unsubFaculties = onSnapshot(collection(db, "faculties"), (snapshot) => {
+      setFaculties(snapshot.docs.map(doc => (doc.data() as Faculty).name));
+    });
+    const unsubRooms = onSnapshot(collection(db, "rooms"), (snapshot) => {
+      setRooms(snapshot.docs.map(doc => (doc.data() as Room).name));
+    });
+    const unsubBatches = onSnapshot(collection(db, "batches"), (snapshot) => {
+      setBatches(snapshot.docs.map(doc => (doc.data() as Batch).name));
+    });
+    const unsubSubjects = onSnapshot(collection(db, "subjects"), (snapshot) => {
+      setSubjects(snapshot.docs.map(doc => (doc.data() as Subject).name));
+    });
+
+    Promise.all([
+      new Promise(res => onSnapshot(collection(db, "faculties"), res)),
+      new Promise(res => onSnapshot(collection(db, "rooms"), res)),
+      new Promise(res => onSnapshot(collection(db, "batches"), res)),
+      new Promise(res => onSnapshot(collection(db, "subjects"), res)),
+    ]).then(() => setIsLoadingResources(false));
+    
+    return () => {
+      unsubFaculties();
+      unsubRooms();
+      unsubBatches();
+      unsubSubjects();
+    };
+  }, []);
+
+  const handleGenerate = async (constraints: TimetableConstraints) => {
     setTimetableState("generating");
     setProgress(0);
-    const result = await generateTimetable(data, setProgress);
+
+    const timetableInput: TimetableInput = {
+      ...constraints,
+      faculties,
+      rooms,
+      batches,
+      subjects,
+    };
+
+    const result = await generateTimetable(timetableInput, setProgress);
     setGenerationResult(result);
 
     switch (result.status) {
@@ -62,7 +108,7 @@ export default function DashboardPage() {
   const renderTimetableContent = () => {
     switch (timetableState) {
       case "form":
-        return <TimetableForm onGenerate={handleGenerate} isGenerating={false} />;
+        return <TimetableForm onGenerate={handleGenerate} isGenerating={false} isLoadingResources={isLoadingResources} />;
       case "generating":
         return <StatusDisplay state="generating" progress={progress} error="" />;
       case "success":
@@ -71,8 +117,8 @@ export default function DashboardPage() {
             timetable={generationResult.timetable} 
             rooms={generationResult.rooms}
             warnings={generationResult.warnings}
-            daysPerWeek={5} // This should come from form input later
-            periodsPerDay={6} // This should come from form input later
+            daysPerWeek={generationResult.daysPerWeek}
+            periodsPerDay={generationResult.periodsPerDay}
           />;
         }
         return null;

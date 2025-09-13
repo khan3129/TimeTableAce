@@ -1,12 +1,15 @@
-import type { TimetableInput, GenerationResult, TimetableGrid, TimetableSlot } from './types';
+import type { TimetableInput, GenerationResult, TimetableGrid } from './types';
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 async function validateResources(input: TimetableInput): Promise<{ isValid: boolean; message?: string }> {
-  const { subjects, batches, rooms, periodsPerDay, daysPerWeek } = input;
+  const { subjects, batches, rooms, periodsPerDay, daysPerWeek, faculties } = input;
 
-  if (!subjects.length || !batches.length || !rooms.length || !input.faculties.length) {
-    return { isValid: false, message: "Please provide at least one of each resource type." };
+  if (!subjects.length || !batches.length || !rooms.length || !faculties.length) {
+    return { 
+        isValid: false, 
+        message: "Please ensure you have added at least one faculty, room, batch, and subject in the management sections before generating a timetable." 
+    };
   }
 
   // Assuming each batch needs each subject once.
@@ -63,7 +66,8 @@ export async function generateTimetable(
     for (const batch of batches) {
         for (const subject of subjects) {
             let placed = false;
-            while (!placed) {
+            let attempts = 0;
+            while (!placed && attempts < 100) { // prevent infinite loops
                 const day = Math.floor(Math.random() * daysPerWeek);
                 const period = Math.floor(Math.random() * periodsPerDay);
                 const roomIndex = Math.floor(Math.random() * rooms.length);
@@ -75,6 +79,7 @@ export async function generateTimetable(
                     placed = true;
                     classCount++;
                 }
+                attempts++;
             }
         }
     }
@@ -85,7 +90,9 @@ export async function generateTimetable(
       status: 'success',
       timetable: timetable,
       rooms: input.rooms,
-      warnings: classCount > totalClasses ? ["Some batches have extra classes due to random assignment."] : []
+      warnings: classCount > totalClasses ? ["Some batches have extra classes due to random assignment."] : [],
+      periodsPerDay: input.periodsPerDay,
+      daysPerWeek: input.daysPerWeek,
     };
   } else {
     onProgress(100);
