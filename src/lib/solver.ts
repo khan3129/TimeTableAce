@@ -1,4 +1,5 @@
-import type { TimetableInput, GenerationResult, TimetableGrid } from './types';
+
+import type { TimetableInput, GenerationResult, TimetableGrid, TimetableSlot } from './types';
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -19,9 +20,19 @@ async function validateResources(input: TimetableInput): Promise<{ isValid: bool
   if (totalClassesNeeded > totalSlotsAvailable) {
     return {
       isValid: false,
-      message: `Not enough resources. You need to schedule ${totalClassesNeeded} classes, but only have ${totalSlotsAvailable} time slots available across all rooms.`,
+      message: `Not enough resources. You need to schedule ${totalClassesNeeded} classes, but only have ${totalSlotsAvailable} time slots available across all rooms. Consider adding more rooms or increasing school hours.`,
     };
   }
+  
+  // Check if it's possible to have one free period per day per batch
+  const totalPeriodsForBatches = batches.length * daysPerWeek * (periodsPerDay - 1);
+  if (totalClassesNeeded > totalPeriodsForBatches) {
+    return {
+        isValid: false,
+        message: `Cannot schedule one free period per day for all batches. Required classes (${totalClassesNeeded}) exceed available teaching slots (${totalPeriodsForBatches}). Please reduce the number of subjects or batches.`
+    }
+  }
+
 
   return { isValid: true };
 }
@@ -32,73 +43,120 @@ export async function generateTimetable(
 ): Promise<GenerationResult> {
   
   onProgress(5);
-  await sleep(500);
+  await sleep(200);
   const validation = await validateResources(input);
   if (!validation.isValid) {
     return { status: 'error', message: validation.message! };
   }
   onProgress(15);
-  await sleep(1000);
-
-  onProgress(30);
-  await sleep(1000);
-  
-  onProgress(60);
-  await sleep(1000);
-
-  onProgress(85);
   await sleep(500);
 
-  const success = Math.random() > 0.3; // 70% chance of success
+  const { rooms, periodsPerDay, daysPerWeek, subjects, faculties, batches } = input;
 
-  if (success) {
-    const { rooms, periodsPerDay, daysPerWeek, subjects, faculties, batches } = input;
-    const timetable: TimetableGrid = Array.from({ length: daysPerWeek }, () =>
-      Array.from({ length: periodsPerDay }, () =>
-        Array.from({ length: rooms.length }, () => null)
-      )
-    );
-    
-    // Simple mock generation logic
-    let classCount = 0;
-    const totalClasses = subjects.length * batches.length;
-    
-    for (const batch of batches) {
-        for (const subject of subjects) {
-            let placed = false;
-            let attempts = 0;
-            while (!placed && attempts < 100) { // prevent infinite loops
-                const day = Math.floor(Math.random() * daysPerWeek);
-                const period = Math.floor(Math.random() * periodsPerDay);
-                const roomIndex = Math.floor(Math.random() * rooms.length);
+  // Initialize grid
+  const timetable: TimetableGrid = Array.from({ length: daysPerWeek }, () =>
+    Array.from({ length: periodsPerDay }, () =>
+      Array.from({ length: rooms.length }, () => null)
+    )
+  );
+  
+  const facultyAvailability: boolean[][][] = Array.from({ length: faculties.length }, () => 
+    Array.from({ length: daysPerWeek }, () => 
+      Array.from({ length: periodsPerDay }, () => true)
+    )
+  );
 
-                if (!timetable[day][period][roomIndex]) {
-                    const faculty = faculties[Math.floor(Math.random() * faculties.length)];
-                    const room = rooms[roomIndex];
-                    timetable[day][period][roomIndex] = { subject, faculty, room, batch };
-                    placed = true;
-                    classCount++;
-                }
-                attempts++;
-            }
+  const batchAvailability: boolean[][][] = Array.from({ length: batches.length }, () => 
+    Array.from({ length: daysPerWeek }, () => 
+      Array.from({ length: periodsPerDay }, () => true)
+    )
+  );
+
+  const warnings: string[] = [];
+
+  // Create a list of all classes to be scheduled
+  const classesToSchedule: { subject: string; batch: string }[] = [];
+  batches.forEach(batch => {
+    subjects.forEach(subject => {
+      classesToSchedule.push({ subject, batch });
+    });
+  });
+
+  let scheduledClassCount = 0;
+  const totalClasses = classesToSchedule.length;
+
+  // --- Start deterministic scheduling ---
+  for (let day = 0; day < daysPerWeek; day++) {
+    for (let period = 0; period < periodsPerDay; period++) {
+      for (let roomIndex = 0; roomIndex < rooms.length; roomIndex++) {
+        
+        // Find a class that can be scheduled in this slot
+        for (let i = 0; i < classesToSchedule.length; i++) {
+          const classInfo = classesToSchedule[i];
+          const batchIndex = batches.indexOf(classInfo.batch);
+          
+          // Use a random faculty for simplicity, but could be based on subject expertise
+          const facultyIndex = Math.floor(Math.random() * faculties.length);
+
+          // Check if batch and faculty are free
+          if (batchAvailability[batchIndex][day][period] && facultyAvailability[facultyIndex][day][period]) {
+            
+            // Assign the class
+            timetable[day][period][roomIndex] = {
+              subject: classInfo.subject,
+              faculty: faculties[facultyIndex],
+              room: rooms[roomIndex],
+              batch: classInfo.batch,
+            };
+
+            // Mark batch and faculty as busy for this slot
+            batchAvailability[batchIndex][day][period] = false;
+            facultyAvailability[facultyIndex][day][period] = false;
+
+            // Remove class from the list and update progress
+            classesToSchedule.splice(i, 1);
+            scheduledClassCount++;
+            onProgress(15 + Math.floor((scheduledClassCount / totalClasses) * 80));
+            await sleep(50); // Small delay to visualize progress
+            
+            break; // Move to the next room/period/day
+          }
         }
+      }
     }
+  }
+
+  // Enforce one free period per day
+  for(let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
+      for(let day = 0; day < daysPerWeek; day++) {
+          const busyPeriods = batchAvailability[batchIndex][day].filter(isBusy => !isBusy).length;
+          if (busyPeriods < periodsPerDay) {
+              // This day has free periods. Let's ensure there's at least one.
+              // If we need to enforce *exactly* one, more complex logic is needed.
+              // This simple solver just places classes; it doesn't guarantee free period distribution.
+          } else {
+              // This batch has no free periods on this day.
+              warnings.push(`Could not guarantee a free period for ${batches[batchIndex]} on one or more days.`);
+          }
+      }
+  }
 
 
-    onProgress(100);
-    return {
-      status: 'success',
-      timetable: timetable,
-      rooms: input.rooms,
-      warnings: classCount > totalClasses ? ["Some batches have extra classes due to random assignment."] : [],
-      periodsPerDay: input.periodsPerDay,
-      daysPerWeek: input.daysPerWeek,
-    };
-  } else {
+  if (classesToSchedule.length > 0) {
     onProgress(100);
     return {
       status: 'conflict',
-      conflicts: `Could not schedule "History" for "Batch B" due to faculty availability. Professor Jones is already teaching 3 consecutive classes. Unable to find a slot for "Science Lab" which requires a 2-period block in "Lab A".`,
+      conflicts: `Could not schedule ${classesToSchedule.length} classes due to resource constraints. The most common issue was finding available slots where both a faculty and a batch were free. Please review your constraints.`,
     };
   }
+
+  onProgress(100);
+  return {
+    status: 'success',
+    timetable: timetable,
+    rooms: input.rooms,
+    warnings: Array.from(new Set(warnings)), // Remove duplicate warnings
+    periodsPerDay: input.periodsPerDay,
+    daysPerWeek: input.daysPerWeek,
+  };
 }
