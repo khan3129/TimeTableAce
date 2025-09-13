@@ -12,14 +12,16 @@ async function validateResources(input: TimetableInput): Promise<{ isValid: bool
         message: "Please ensure you have added at least one faculty, room, batch, and subject in the management sections before generating a timetable." 
     };
   }
-
+  
+  // Calculate total classes needed for all batches
   const totalClassesNeeded = subjects.length * batches.length;
+  // Total available slots in the simplified 2D grid
   const totalSlotsAvailable = periodsPerDay * daysPerWeek;
 
   if (totalClassesNeeded > totalSlotsAvailable) {
     return {
       isValid: false,
-      message: `Not enough time slots available. You need to schedule ${totalClassesNeeded} classes, but only have ${totalSlotsAvailable} slots available in the week. The current solver only supports one class per period across the entire institution.`,
+      message: `Not enough time slots available for the 'one class per period' rule. You need to schedule ${totalClassesNeeded} classes for all batches, but there are only ${totalSlotsAvailable} time slots in the week. Please reduce the number of subjects/batches or increase the periods/days.`,
     };
   }
   
@@ -48,51 +50,48 @@ export async function generateTimetable(
     Array.from({ length: periodsPerDay }, () => null)
   );
   
-  // Create a list of all classes that need to be scheduled
+  // Create a list of all classes that need to be scheduled for all batches
   const classesToSchedule: Omit<TimetableSlot, 'room'>[] = [];
   batches.forEach(batch => {
     subjects.forEach(subject => {
-      // Simple faculty assignment - find any available faculty. A more complex solver would check preferences.
+      // Find a faculty who can teach the subject - simplified logic
       const assignedFaculty = faculties[Math.floor(Math.random() * faculties.length)];
       classesToSchedule.push({ subject, batch, faculty: assignedFaculty });
     });
   });
 
+  // Shuffle classes to get a different layout each time
+  classesToSchedule.sort(() => Math.random() - 0.5);
+
   let scheduledClassCount = 0;
   const totalClasses = classesToSchedule.length;
-  let availableRooms = [...rooms];
-
-  // Systematically fill the timetable
+  
+  // Systematically fill the timetable, one class per period
   for (let day = 0; day < daysPerWeek; day++) {
     for (let period = 0; period < periodsPerDay; period++) {
-      if (classesToSchedule.length === 0) break;
+      if (classesToSchedule.length > 0) {
+        const classInfo = classesToSchedule.shift()!;
+        
+        // Assign the first available room (as only one class happens at a time)
+        const room = rooms[0];
 
-      const classInfo = classesToSchedule.shift()!; // Take the next class to schedule
-      
-      // Assign a room. If we run out, cycle through them. This is a simplification.
-      if (availableRooms.length === 0) {
-        availableRooms = [...rooms];
+        timetable[day][period] = {
+          ...classInfo,
+          room: room,
+        };
+
+        scheduledClassCount++;
+        onProgress(15 + Math.floor((scheduledClassCount / totalClasses) * 80));
+        await sleep(50);
       }
-      const room = availableRooms.shift()!;
-
-      timetable[day][period] = {
-        ...classInfo,
-        room: room,
-      };
-
-      scheduledClassCount++;
-      onProgress(15 + Math.floor((scheduledClassCount / totalClasses) * 80));
-      await sleep(50);
     }
-    if (classesToSchedule.length === 0) break;
   }
-
 
   if (classesToSchedule.length > 0) {
     onProgress(100);
     return {
       status: 'conflict',
-      conflicts: `Could not schedule ${classesToSchedule.length} class(es). The simple scheduler could not find a placement.`,
+      conflicts: `An unexpected error occurred. Could not schedule ${classesToSchedule.length} class(es) despite passing validation.`,
     };
   }
 
@@ -100,8 +99,8 @@ export async function generateTimetable(
   return {
     status: 'success',
     timetable: timetable,
-    rooms: input.rooms,
-    warnings: [], // Warnings for free periods are not applicable in this simple model
+    rooms: input.rooms, // Pass all rooms for consistency, though only one is used per slot
+    warnings: [],
     periodsPerDay: input.periodsPerDay,
     daysPerWeek: input.daysPerWeek,
   };
