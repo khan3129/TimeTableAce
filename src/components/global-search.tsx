@@ -10,13 +10,13 @@ import { Search, Users, Building, Book, Loader2 } from 'lucide-react';
 import type { Faculty, Room, Batch, Subject } from '@/lib/types';
 import { debounce } from 'lodash';
 
-type SearchResult = (Faculty | Room | Batch | Subject) & { 
+export type SearchResult = (Faculty | Room | Batch | Subject) & { 
   type: 'Faculties' | 'Rooms' | 'Batches' | 'Subjects';
   subtitle?: string; 
 };
 
 interface GlobalSearchProps {
-    onResultClick: (itemType: 'Faculties' | 'Rooms' | 'Batches' | 'Subjects', itemId: string) => void;
+    onResultClick: (item: SearchResult) => void;
 }
 
 const collectionMap = {
@@ -110,7 +110,7 @@ export function GlobalSearch({ onResultClick }: GlobalSearchProps) {
     }, [searchTerm, debouncedSearch]);
 
     const handleSelectResult = (result: SearchResult) => {
-        onResultClick(result.type, result.id);
+        onResultClick(result);
         setSearchTerm('');
         setResults([]);
         setIsPopoverOpen(false);

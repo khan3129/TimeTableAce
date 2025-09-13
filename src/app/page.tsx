@@ -18,7 +18,8 @@ import { SubjectsManager } from "@/components/subjects-manager";
 import { collection, onSnapshot, doc, setDoc, writeBatch, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
-import { GlobalSearch } from "@/components/global-search";
+import { GlobalSearch, type SearchResult } from "@/components/global-search";
+import { FacultyDetailDialog } from "@/components/faculty-detail-dialog";
 
 type NavItem = "Dashboard" | "Faculties" | "Rooms" | "Batches" | "Subjects" | "Timetable";
 type TimetableState = "form" | "generating" | "success" | "conflict" | "error";
@@ -45,9 +46,13 @@ export default function DashboardPage() {
   const [subjects, setSubjects] = useState<string[]>([]);
   const [isLoadingResources, setIsLoadingResources] = useState(true);
 
-  // State to handle highlighted item from search
   const [highlightedItemId, setHighlightedItemId] = useState<string | null>(null);
   const [isSeeding, setIsSeeding] = useState(false);
+
+  // State for faculty detail dialog
+  const [selectedFaculty, setSelectedFaculty] = useState<Faculty | null>(null);
+  const [isFacultyDetailOpen, setIsFacultyDetailOpen] = useState(false);
+
 
   useEffect(() => {
     const unsubFaculties = onSnapshot(collection(db, "faculties"), (snapshot) => {
@@ -219,11 +224,16 @@ export default function DashboardPage() {
     setGenerationResult(null);
   }
 
-  const handleSearchResult = (itemType: NavItem, itemId: string) => {
-    setActiveNav(itemType);
-    setHighlightedItemId(itemId);
-    // Reset highlight after a delay to allow for animation
-    setTimeout(() => setHighlightedItemId(null), 2000);
+  const handleSearchResult = (item: SearchResult) => {
+    if (item.type === 'Faculties') {
+      setSelectedFaculty(item as Faculty);
+      setIsFacultyDetailOpen(true);
+    } else {
+      setActiveNav(item.type);
+      setHighlightedItemId(item.id);
+      // Reset highlight after a delay to allow for animation
+      setTimeout(() => setHighlightedItemId(null), 2000);
+    }
   };
 
 
@@ -292,57 +302,66 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="flex min-h-screen w-full bg-background text-foreground">
-      {/* Sidebar */}
-      <aside className="fixed left-0 top-0 z-40 flex h-full w-16 flex-col items-center justify-between border-r border-border bg-card/50 backdrop-blur-sm py-4">
-        <div>
-          <div className="p-2 mb-4">
-            <Calendar className="h-8 w-8 text-primary" />
+    <>
+      <div className="flex min-h-screen w-full bg-background text-foreground">
+        {/* Sidebar */}
+        <aside className="fixed left-0 top-0 z-40 flex h-full w-16 flex-col items-center justify-between border-r border-border bg-card/50 backdrop-blur-sm py-4">
+          <div>
+            <div className="p-2 mb-4">
+              <Calendar className="h-8 w-8 text-primary" />
+            </div>
+            <nav className="flex flex-col items-center gap-2">
+              {(Object.keys(navIcons) as NavItem[]).map((item) => {
+                const Icon = navIcons[item];
+                return (
+                  <Button
+                    key={item}
+                    variant={activeNav === item ? "secondary" : "ghost"}
+                    size="icon"
+                    className="rounded-lg transition-all duration-300 hover:scale-110"
+                    onClick={() => setActiveNav(item)}
+                    aria-label={item}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </Button>
+                );
+              })}
+            </nav>
           </div>
-          <nav className="flex flex-col items-center gap-2">
-            {(Object.keys(navIcons) as NavItem[]).map((item) => {
-              const Icon = navIcons[item];
-              return (
-                <Button
-                  key={item}
-                  variant={activeNav === item ? "secondary" : "ghost"}
-                  size="icon"
-                  className="rounded-lg transition-all duration-300 hover:scale-110"
-                  onClick={() => setActiveNav(item)}
-                  aria-label={item}
-                >
-                  <Icon className="h-5 w-5" />
-                </Button>
-              );
-            })}
-          </nav>
+        </aside>
+
+        <div className="flex flex-1 flex-col ml-16">
+          {/* Top Bar */}
+          <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-card/50 backdrop-blur-sm px-6">
+            <h1 className="text-2xl font-bold text-primary">{activeNav}</h1>
+            <div className="flex items-center gap-4">
+              <GlobalSearch onResultClick={handleSearchResult} />
+              <Button variant="ghost" size="icon" className="rounded-full">
+                <Bell className="h-5 w-5" />
+                <span className="sr-only">Notifications</span>
+              </Button>
+              <Avatar className="h-9 w-9">
+                <AvatarImage src="https://i.pravatar.cc/150?u=a042581f4e29026704d" alt="@shadcn" />
+                <AvatarFallback>U</AvatarFallback>
+              </Avatar>
+            </div>
+          </header>
+
+          {/* Main Content */}
+          <main className="flex-1 overflow-auto p-6">
+            <div className="transition-all duration-500 h-full">
+              {renderContent()}
+            </div>
+          </main>
         </div>
-      </aside>
-
-      <div className="flex flex-1 flex-col ml-16">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-card/50 backdrop-blur-sm px-6">
-          <h1 className="text-2xl font-bold text-primary">{activeNav}</h1>
-          <div className="flex items-center gap-4">
-            <GlobalSearch onResultClick={handleSearchResult} />
-            <Button variant="ghost" size="icon" className="rounded-full">
-              <Bell className="h-5 w-5" />
-              <span className="sr-only">Notifications</span>
-            </Button>
-            <Avatar className="h-9 w-9">
-              <AvatarImage src="https://i.pravatar.cc/150?u=a042581f4e29026704d" alt="@shadcn" />
-              <AvatarFallback>U</AvatarFallback>
-            </Avatar>
-          </div>
-        </header>
-
-        {/* Main Content */}
-        <main className="flex-1 overflow-auto p-6">
-          <div className="transition-all duration-500 h-full">
-            {renderContent()}
-          </div>
-        </main>
       </div>
-    </div>
+      {selectedFaculty && (
+          <FacultyDetailDialog
+              faculty={selectedFaculty}
+              isOpen={isFacultyDetailOpen}
+              onOpenChange={setIsFacultyDetailOpen}
+          />
+      )}
+    </>
   );
 }
