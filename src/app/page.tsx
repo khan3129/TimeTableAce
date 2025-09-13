@@ -169,7 +169,7 @@ export default function DashboardPage() {
 
         {/* Main Content */}
         <main className="flex-1 overflow-auto p-6">
-          <div className="transition-all duration-500">
+          <div className="transition-all duration-500 h-full">
             {renderContent()}
           </div>
         </main>

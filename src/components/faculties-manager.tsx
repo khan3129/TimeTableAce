@@ -56,114 +56,112 @@ export function FacultiesManager() {
   };
 
   return (
-    <div className="grid gap-6 md:grid-cols-1">
-      <Card className="bg-card/50 backdrop-blur-sm border-border/50 shadow-lg">
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <CardTitle>Faculty Management</CardTitle>
-            <CardDescription>View, add, and manage faculty members.</CardDescription>
-          </div>
-          <Button onClick={() => setShowAddForm(!showAddForm)} size="sm" className="transition-all hover:scale-105">
-            <PlusCircle className="mr-2 h-4 w-4" />
-            {showAddForm ? 'Cancel' : 'Add Faculty'}
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {showAddForm && (
-            <Card className="mb-6 bg-secondary/50 border-secondary">
-              <CardHeader>
-                <CardTitle>Add New Faculty</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Form {...form}>
-                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="name"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Full Name</FormLabel>
-                            <FormControl>
-                              <Input placeholder="Prof. Jane Doe" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="email"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Email</FormLabel>
-                            <FormControl>
-                              <Input placeholder="jane.doe@example.com" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
+    <Card className="h-full flex flex-col bg-card/50 backdrop-blur-sm border-border/50 shadow-lg">
+      <CardHeader className="flex flex-row items-center justify-between">
+        <div>
+          <CardTitle>Faculty Management</CardTitle>
+          <CardDescription>View, add, and manage faculty members.</CardDescription>
+        </div>
+        <Button onClick={() => setShowAddForm(!showAddForm)} size="sm" className="transition-all hover:scale-105">
+          <PlusCircle className="mr-2 h-4 w-4" />
+          {showAddForm ? 'Cancel' : 'Add Faculty'}
+        </Button>
+      </CardHeader>
+      <CardContent className="flex flex-col flex-grow">
+        {showAddForm && (
+          <Card className="mb-6 bg-secondary/50 border-secondary">
+            <CardHeader>
+              <CardTitle>Add New Faculty</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField
                       control={form.control}
-                      name="subjects"
+                      name="name"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Subjects</FormLabel>
+                          <FormLabel>Full Name</FormLabel>
                           <FormControl>
-                            <Input placeholder="Math, Science, History" {...field} />
+                            <Input placeholder="Prof. Jane Doe" {...field} />
                           </FormControl>
-                           <FormMessage />
+                          <FormMessage />
                         </FormItem>
                       )}
                     />
-                    <div className="flex justify-end gap-2">
-                         <Button type="button" variant="outline" onClick={() => setShowAddForm(false)}>Cancel</Button>
-                        <Button type="submit">Save Faculty</Button>
-                    </div>
-                  </form>
-                </Form>
-              </CardContent>
-            </Card>
-          )}
+                    <FormField
+                      control={form.control}
+                      name="email"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Email</FormLabel>
+                          <FormControl>
+                            <Input placeholder="jane.doe@example.com" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <FormField
+                    control={form.control}
+                    name="subjects"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Subjects</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Math, Science, History" {...field} />
+                        </FormControl>
+                          <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <div className="flex justify-end gap-2">
+                        <Button type="button" variant="outline" onClick={() => setShowAddForm(false)}>Cancel</Button>
+                      <Button type="submit">Save Faculty</Button>
+                  </div>
+                </form>
+              </Form>
+            </CardContent>
+          </Card>
+        )}
 
-          <div className="rounded-lg border border-border/50 overflow-hidden">
-            <ScrollArea className="h-[calc(100vh-25rem)]">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Subjects</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+        <div className="rounded-lg border border-border/50 overflow-hidden flex-grow">
+          <ScrollArea className="h-full">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Subjects</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {faculties.map((faculty) => (
+                  <TableRow key={faculty.id}>
+                    <TableCell className="font-medium">{faculty.name}</TableCell>
+                    <TableCell className="text-muted-foreground">{faculty.email}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1">
+                        {faculty.subjects.map(subject => (
+                          <Badge key={subject} variant="secondary">{subject}</Badge>
+                        ))}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="icon" onClick={() => deleteFaculty(faculty.id)}>
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {faculties.map((faculty) => (
-                    <TableRow key={faculty.id}>
-                      <TableCell className="font-medium">{faculty.name}</TableCell>
-                      <TableCell className="text-muted-foreground">{faculty.email}</TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          {faculty.subjects.map(subject => (
-                            <Badge key={subject} variant="secondary">{subject}</Badge>
-                          ))}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" onClick={() => deleteFaculty(faculty.id)}>
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </ScrollArea>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+                ))}
+              </TableBody>
+            </Table>
+          </ScrollArea>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

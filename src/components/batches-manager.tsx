@@ -52,93 +52,91 @@ export function BatchesManager() {
   };
 
   return (
-    <div className="grid gap-6 md:grid-cols-1">
-      <Card className="bg-card/50 backdrop-blur-sm border-border/50 shadow-lg">
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <CardTitle>Batch Management</CardTitle>
-            <CardDescription>View, add, and manage student batches.</CardDescription>
-          </div>
-          <Button onClick={() => setShowAddForm(!showAddForm)} size="sm" className="transition-all hover:scale-105">
-            <PlusCircle className="mr-2 h-4 w-4" />
-            {showAddForm ? 'Cancel' : 'Add Batch'}
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {showAddForm && (
-            <Card className="mb-6 bg-secondary/50 border-secondary">
-              <CardHeader>
-                <CardTitle>Add New Batch</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Form {...form}>
-                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="name"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Batch Name</FormLabel>
-                            <FormControl>
-                              <Input placeholder="e.g., Computer Science 2025" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="strength"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Student Strength</FormLabel>
-                            <FormControl>
-                              <Input type="number" placeholder="60" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                    <div className="flex justify-end gap-2">
-                         <Button type="button" variant="outline" onClick={() => setShowAddForm(false)}>Cancel</Button>
-                        <Button type="submit">Save Batch</Button>
-                    </div>
-                  </form>
-                </Form>
-              </CardContent>
-            </Card>
-          )}
+    <Card className="h-full flex flex-col bg-card/50 backdrop-blur-sm border-border/50 shadow-lg">
+      <CardHeader className="flex flex-row items-center justify-between">
+        <div>
+          <CardTitle>Batch Management</CardTitle>
+          <CardDescription>View, add, and manage student batches.</CardDescription>
+        </div>
+        <Button onClick={() => setShowAddForm(!showAddForm)} size="sm" className="transition-all hover:scale-105">
+          <PlusCircle className="mr-2 h-4 w-4" />
+          {showAddForm ? 'Cancel' : 'Add Batch'}
+        </Button>
+      </CardHeader>
+      <CardContent className="flex flex-col flex-grow">
+        {showAddForm && (
+          <Card className="mb-6 bg-secondary/50 border-secondary">
+            <CardHeader>
+              <CardTitle>Add New Batch</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Batch Name</FormLabel>
+                          <FormControl>
+                            <Input placeholder="e.g., Computer Science 2025" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="strength"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Student Strength</FormLabel>
+                          <FormControl>
+                            <Input type="number" placeholder="60" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                        <Button type="button" variant="outline" onClick={() => setShowAddForm(false)}>Cancel</Button>
+                      <Button type="submit">Save Batch</Button>
+                  </div>
+                </form>
+              </Form>
+            </CardContent>
+          </Card>
+        )}
 
-          <div className="rounded-lg border border-border/50 overflow-hidden">
-            <ScrollArea className="h-[calc(100vh-25rem)]">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Strength</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+        <div className="rounded-lg border border-border/50 overflow-hidden flex-grow">
+          <ScrollArea className="h-full">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Strength</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {batches.map((batch) => (
+                  <TableRow key={batch.id}>
+                    <TableCell className="font-medium">{batch.name}</TableCell>
+                    <TableCell className="text-muted-foreground">{batch.strength}</TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="icon" onClick={() => deleteBatch(batch.id)}>
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {batches.map((batch) => (
-                    <TableRow key={batch.id}>
-                      <TableCell className="font-medium">{batch.name}</TableCell>
-                      <TableCell className="text-muted-foreground">{batch.strength}</TableCell>
-                      <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" onClick={() => deleteBatch(batch.id)}>
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </ScrollArea>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+                ))}
+              </TableBody>
+            </Table>
+          </ScrollArea>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
