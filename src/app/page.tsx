@@ -12,6 +12,7 @@ import { StatusDisplay } from "@/components/status-display";
 import { ConflictResolver } from "@/components/conflict-resolver";
 import type { GenerationResult, TimetableGrid, TimetableInput } from "@/lib/types";
 import { generateTimetable } from "@/lib/solver";
+import { FacultiesManager } from "@/components/faculties-manager";
 
 type NavItem = "Dashboard" | "Faculties" | "Rooms" | "Batches" | "Subjects" | "Timetable";
 type TimetableState = "form" | "generating" | "success" | "conflict" | "error";
@@ -94,6 +95,8 @@ export default function DashboardPage() {
         return <DashboardStats />;
       case "Timetable":
         return renderTimetableContent();
+      case "Faculties":
+        return <FacultiesManager />;
       default:
         return (
           <div className="flex items-center justify-center h-full">

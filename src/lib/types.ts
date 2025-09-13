@@ -34,3 +34,10 @@ export interface TimetableError {
 }
 
 export type GenerationResult = TimetableResult | TimetableConflict | TimetableError;
+
+export interface Faculty {
+  id: string;
+  name: string;
+  email: string;
+  subjects: string[];
+}
