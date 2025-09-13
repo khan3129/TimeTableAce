@@ -15,10 +15,14 @@ import { RoomsManager } from "@/components/rooms-manager";
 import { BatchesManager } from "@/components/batches-manager";
 import { SubjectsManager } from "@/components/subjects-manager";
 import { collection, onSnapshot, doc, setDoc, writeBatch, getDocs } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { GlobalSearch, type SearchResult } from "@/components/global-search";
 import { FacultyDetailDialog } from "@/components/faculty-detail-dialog";
+import { onAuthStateChanged, signOut, type User } from "firebase/auth";
+import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
+
 
 type NavItem = "Dashboard" | "Faculties" | "Rooms" | "Batches" | "Subjects" | "Timetable";
 type TimetableState = "form" | "generating" | "success" | "conflict" | "error";
@@ -52,8 +56,26 @@ export default function DashboardPage() {
   const [selectedFaculty, setSelectedFaculty] = useState<Faculty | null>(null);
   const [isFacultyDetailOpen, setIsFacultyDetailOpen] = useState(false);
 
+  const [user, setUser] = useState<User | null>(null);
+  const [loadingAuth, setLoadingAuth] = useState(true);
+  const router = useRouter();
 
   useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (user) {
+        setUser(user);
+      } else {
+        router.push("/login");
+      }
+      setLoadingAuth(false);
+    });
+    return () => unsubscribe();
+  }, [router]);
+
+
+  useEffect(() => {
+    if (!user) return; // Don't fetch if user isn't logged in
+
     const unsubFaculties = onSnapshot(collection(db, "faculties"), (snapshot) => {
       setFaculties(snapshot.docs.map(doc => (doc.data() as Faculty).name));
     });
@@ -80,7 +102,22 @@ export default function DashboardPage() {
       unsubBatches();
       unsubSubjects();
     };
-  }, []);
+  }, [user]);
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      router.push("/login");
+    } catch (error) {
+      console.error("Error signing out:", error);
+      toast({
+        title: "Logout Failed",
+        description: "An error occurred while signing out. Please try again.",
+        variant: "destructive"
+      });
+    }
+  };
+
 
   const seedDatabase = async () => {
     setIsSeeding(true);
@@ -300,6 +337,15 @@ export default function DashboardPage() {
     }
   };
 
+  if (loadingAuth || !user) {
+    return (
+      <div className="flex min-h-screen w-full items-center justify-center bg-background">
+        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+
   return (
     <>
       <div className="flex min-h-screen w-full bg-background text-foreground">
@@ -339,7 +385,7 @@ export default function DashboardPage() {
                 <Bell className="h-5 w-5" />
                 <span className="sr-only">Notifications</span>
               </Button>
-              <Button variant="ghost" size="icon" className="rounded-full">
+              <Button variant="ghost" size="icon" className="rounded-full" onClick={handleLogout}>
                 <LogOut className="h-5 w-5" />
                 <span className="sr-only">Logout</span>
               </Button>
