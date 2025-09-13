@@ -1,3 +1,4 @@
+
 export interface TimetableInput {
   faculties: string[];
   rooms: string[];
@@ -14,7 +15,8 @@ export interface TimetableSlot {
   batch: string;
 }
 
-export type TimetableGrid = (TimetableSlot | null)[][][]; // Day -> Period -> Room
+// Day -> Period -> Slot
+export type TimetableGrid = (TimetableSlot | null)[][]; 
 
 export interface TimetableResult {
   status: 'success';

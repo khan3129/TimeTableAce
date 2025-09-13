@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -7,7 +8,6 @@ import { Button } from "./ui/button";
 import { AlertTriangle, Download } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { ScrollArea } from "./ui/scroll-area";
-import { Card, CardContent } from "./ui/card";
 import { cn } from "@/lib/utils";
 
 interface TimetableDisplayProps {
@@ -27,8 +27,8 @@ export function TimetableDisplay({ timetable, rooms, warnings, daysPerWeek, peri
     // CSV export logic remains the same
   };
 
-  const handleCardClick = (day: number, period: number, roomIndex: number) => {
-    const cardId = `${day}-${period}-${roomIndex}`;
+  const handleCardClick = (day: number, period: number) => {
+    const cardId = `${day}-${period}`;
     setFlippedCard(flippedCard === cardId ? null : cardId);
   };
 
@@ -70,46 +70,41 @@ export function TimetableDisplay({ timetable, rooms, warnings, daysPerWeek, peri
               {[...Array(periodsPerDay)].map((_, period) => (
                 <TableRow key={period}>
                   <TableCell className="font-medium">Period {period + 1}</TableCell>
-                  {[...Array(daysPerWeek)].map((_, day) => (
-                    <TableCell key={day}>
-                      <div className="flex flex-col gap-2">
-                        {rooms.map((_, roomIndex) => {
-                          const slot = timetable[day]?.[period]?.[roomIndex];
-                          const cardId = `${day}-${period}-${roomIndex}`;
-                          const isFlipped = flippedCard === cardId;
-
-                          if (slot) {
-                            return (
-                              <div 
-                                key={roomIndex} 
-                                className="relative [perspective:1000px] h-24"
-                                onClick={() => handleCardClick(day, period, roomIndex)}
-                              >
-                                <div 
-                                  className={cn(
-                                    "absolute w-full h-full [transform-style:preserve-3d] transition-transform duration-500",
-                                    isFlipped && "[transform:rotateY(180deg)]"
-                                  )}
-                                >
-                                  {/* Front of card */}
-                                  <div className="absolute w-full h-full p-2 rounded-md bg-secondary text-secondary-foreground text-xs [backface-visibility:hidden] flex flex-col justify-center transition-all hover:scale-105 hover:shadow-primary/30">
-                                    <p className="font-semibold">{slot.subject}</p>
-                                    <p className="text-muted-foreground">{slot.faculty}</p>
-                                  </div>
-                                  {/* Back of card */}
-                                  <div className="absolute w-full h-full p-2 rounded-md bg-primary text-primary-foreground text-xs [backface-visibility:hidden] [transform:rotateY(180deg)] flex flex-col justify-center">
-                                    <p><span className="font-semibold">Batch:</span> {slot.batch}</p>
-                                    <p><span className="font-semibold">Room:</span> {slot.room}</p>
-                                  </div>
-                                </div>
+                  {[...Array(daysPerWeek)].map((_, day) => {
+                    const slot = timetable[day]?.[period];
+                    const cardId = `${day}-${period}`;
+                    const isFlipped = flippedCard === cardId;
+                    return (
+                      <TableCell key={day}>
+                        {slot ? (
+                          <div 
+                            className="relative [perspective:1000px] h-24"
+                            onClick={() => handleCardClick(day, period)}
+                          >
+                            <div 
+                              className={cn(
+                                "absolute w-full h-full [transform-style:preserve-3d] transition-transform duration-500",
+                                isFlipped && "[transform:rotateY(180deg)]"
+                              )}
+                            >
+                              {/* Front of card */}
+                              <div className="absolute w-full h-full p-2 rounded-md bg-secondary text-secondary-foreground text-xs [backface-visibility:hidden] flex flex-col justify-center transition-all hover:scale-105 hover:shadow-primary/30">
+                                <p className="font-semibold">{slot.subject}</p>
+                                <p className="text-muted-foreground">{slot.faculty}</p>
                               </div>
-                            );
-                          }
-                          return <div key={roomIndex} className="h-24" />;
-                        })}
-                      </div>
-                    </TableCell>
-                  ))}
+                              {/* Back of card */}
+                              <div className="absolute w-full h-full p-2 rounded-md bg-primary text-primary-foreground text-xs [backface-visibility:hidden] [transform:rotateY(180deg)] flex flex-col justify-center">
+                                <p><span className="font-semibold">Batch:</span> {slot.batch}</p>
+                                <p><span className="font-semibold">Room:</span> {slot.room}</p>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="h-24" /> // Empty cell
+                        )}
+                      </TableCell>
+                    );
+                  })}
                 </TableRow>
               ))}
             </TableBody>
