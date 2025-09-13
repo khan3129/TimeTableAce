@@ -16,6 +16,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { PlusCircle, Trash2, Loader2 } from "lucide-react";
 import { ScrollArea } from "./ui/scroll-area";
 import { Skeleton } from "./ui/skeleton";
+import { cn } from "@/lib/utils";
 
 const facultyFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
@@ -23,7 +24,11 @@ const facultyFormSchema = z.object({
   subjects: z.string().min(1, "At least one subject is required."),
 });
 
-export function FacultiesManager() {
+interface FacultiesManagerProps {
+  highlightedId?: string | null;
+}
+
+export function FacultiesManager({ highlightedId }: FacultiesManagerProps) {
   const [faculties, setFaculties] = useState<Faculty[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -169,7 +174,10 @@ export function FacultiesManager() {
                   </TableRow>
                 ) : (
                   faculties.map((faculty) => (
-                    <TableRow key={faculty.id}>
+                    <TableRow 
+                      key={faculty.id}
+                      className={cn(highlightedId === faculty.id && "bg-primary/20 animate-pulse duration-2000")}
+                    >
                       <TableCell className="font-medium">{faculty.name}</TableCell>
                       <TableCell className="text-muted-foreground">{faculty.email}</TableCell>
                       <TableCell>

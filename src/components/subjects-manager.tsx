@@ -15,6 +15,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { PlusCircle, Trash2, Loader2 } from "lucide-react";
 import { ScrollArea } from "./ui/scroll-area";
 import { Skeleton } from "./ui/skeleton";
+import { cn } from "@/lib/utils";
 
 const subjectFormSchema = z.object({
   name: z.string().min(3, "Name must be at least 3 characters."),
@@ -22,7 +23,11 @@ const subjectFormSchema = z.object({
   credits: z.coerce.number().min(1, "Credits must be at least 1.").max(6, "Credits cannot exceed 6."),
 });
 
-export function SubjectsManager() {
+interface SubjectsManagerProps {
+  highlightedId?: string | null;
+}
+
+export function SubjectsManager({ highlightedId }: SubjectsManagerProps) {
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -168,7 +173,10 @@ export function SubjectsManager() {
                   </TableRow>
                 ) : (
                   subjects.map((subject) => (
-                    <TableRow key={subject.id}>
+                    <TableRow 
+                      key={subject.id}
+                      className={cn(highlightedId === subject.id && "bg-primary/20 animate-pulse duration-2000")}
+                    >
                       <TableCell className="font-medium">{subject.name}</TableCell>
                       <TableCell className="text-muted-foreground">{subject.code}</TableCell>
                       <TableCell className="text-muted-foreground">{subject.credits}</TableCell>

@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Bell, Book, Building, Calendar, Home, Search, Users } from "lucide-react";
+import { Bell, Book, Building, Calendar, Home, Users } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DashboardStats } from "@/components/dashboard-stats";
 import { TimetableDisplay } from "@/components/timetable-display";
@@ -19,6 +18,7 @@ import { SubjectsManager } from "@/components/subjects-manager";
 import { collection, onSnapshot, doc, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
+import { GlobalSearch } from "@/components/global-search";
 
 type NavItem = "Dashboard" | "Faculties" | "Rooms" | "Batches" | "Subjects" | "Timetable";
 type TimetableState = "form" | "generating" | "success" | "conflict" | "error";
@@ -44,6 +44,9 @@ export default function DashboardPage() {
   const [batches, setBatches] = useState<string[]>([]);
   const [subjects, setSubjects] = useState<string[]>([]);
   const [isLoadingResources, setIsLoadingResources] = useState(true);
+
+  // State to handle highlighted item from search
+  const [highlightedItemId, setHighlightedItemId] = useState<string | null>(null);
 
   useEffect(() => {
     const unsubFaculties = onSnapshot(collection(db, "faculties"), (snapshot) => {
@@ -132,6 +135,14 @@ export default function DashboardPage() {
     setGenerationResult(null);
   }
 
+  const handleSearchResult = (itemType: NavItem, itemId: string) => {
+    setActiveNav(itemType);
+    setHighlightedItemId(itemId);
+    // Reset highlight after a delay to allow for animation
+    setTimeout(() => setHighlightedItemId(null), 2000);
+  };
+
+
   const renderTimetableContent = () => {
     switch (timetableState) {
       case "form":
@@ -172,13 +183,13 @@ export default function DashboardPage() {
       case "Timetable":
         return renderTimetableContent();
       case "Faculties":
-        return <FacultiesManager />;
+        return <FacultiesManager highlightedId={highlightedItemId} />;
       case "Rooms":
-        return <RoomsManager />;
+        return <RoomsManager highlightedId={highlightedItemId} />;
       case "Batches":
-        return <BatchesManager />;
+        return <BatchesManager highlightedId={highlightedItemId} />;
       case "Subjects":
-        return <SubjectsManager />;
+        return <SubjectsManager highlightedId={highlightedItemId} />;
       default:
         return (
           <div className="flex items-center justify-center h-full">
@@ -221,14 +232,7 @@ export default function DashboardPage() {
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-card/50 backdrop-blur-sm px-6">
           <h1 className="text-2xl font-bold text-primary">{activeNav}</h1>
           <div className="flex items-center gap-4">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                type="search"
-                placeholder="Search..."
-                className="pl-8 sm:w-[300px] md:w-[200px] lg:w-[300px] bg-background/50 rounded-lg"
-              />
-            </div>
+            <GlobalSearch onResultClick={handleSearchResult} />
             <Button variant="ghost" size="icon" className="rounded-full">
               <Bell className="h-5 w-5" />
               <span className="sr-only">Notifications</span>

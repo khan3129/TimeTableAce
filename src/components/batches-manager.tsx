@@ -15,13 +15,18 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { PlusCircle, Trash2, Loader2 } from "lucide-react";
 import { ScrollArea } from "./ui/scroll-area";
 import { Skeleton } from "./ui/skeleton";
+import { cn } from "@/lib/utils";
 
 const batchFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
   strength: z.coerce.number().min(1, "Strength must be at least 1."),
 });
 
-export function BatchesManager() {
+interface BatchesManagerProps {
+  highlightedId?: string | null;
+}
+
+export function BatchesManager({ highlightedId }: BatchesManagerProps) {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -151,7 +156,10 @@ export function BatchesManager() {
                   </TableRow>
                 ) : (
                   batches.map((batch) => (
-                    <TableRow key={batch.id}>
+                    <TableRow 
+                      key={batch.id}
+                      className={cn(highlightedId === batch.id && "bg-primary/20 animate-pulse duration-2000")}
+                    >
                       <TableCell className="font-medium">{batch.name}</TableCell>
                       <TableCell className="text-muted-foreground">{batch.strength}</TableCell>
                       <TableCell className="text-right">
