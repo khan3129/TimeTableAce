@@ -6,15 +6,15 @@ import { getAuth } from "firebase/auth";
 // https://firebase.google.com/docs/web/setup#available-libraries
 
 // Your web app's Firebase configuration
-// PASTE YOUR FIREBASE CONFIG OBJECT HERE
 const firebaseConfig = {
-  apiKey: "PASTE_YOUR_API_KEY_HERE",
-  authDomain: "PASTE_YOUR_AUTH_DOMAIN_HERE",
-  projectId: "PASTE_YOUR_PROJECT_ID_HERE",
-  storageBucket: "PASTE_YOUR_STORAGE_BUCKET_HERE",
-  messagingSenderId: "PASTE_YOUR_MESSAGING_SENDER_ID_HERE",
-  appId: "PASTE_YOUR_APP_ID_HERE"
-};
+    apiKey: "AIzaSyD3Lnwq5cpOdLbaiNzopKJ4_863liUW6QY",
+    authDomain: "time-table-ace.firebaseapp.com",
+    projectId: "time-table-ace",
+    storageBucket: "time-table-ace.firebasestorage.app",
+    messagingSenderId: "703126298144",
+    appId: "1:703126298144:web:da0ea4e3f69bf0de8ea645",
+    measurementId: "G-2Q58V5KHDS"
+  };
 
 // Initialize Firebase
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
