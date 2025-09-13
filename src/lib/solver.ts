@@ -60,16 +60,12 @@ export async function generateTimetable(
     )
   );
   
-  const facultyAvailability: boolean[][][] = Array.from({ length: faculties.length }, () => 
-    Array.from({ length: daysPerWeek }, () => 
-      Array.from({ length: periodsPerDay }, () => true)
-    )
+  const facultyAvailability: boolean[][] = Array.from({ length: daysPerWeek }, () => 
+    Array.from({ length: periodsPerDay }, () => true)
   );
 
-  const batchAvailability: boolean[][][] = Array.from({ length: batches.length }, () => 
-    Array.from({ length: daysPerWeek }, () => 
-      Array.from({ length: periodsPerDay }, () => true)
-    )
+  const batchAvailability: boolean[][] = Array.from({ length: daysPerWeek }, () => 
+    Array.from({ length: periodsPerDay }, () => true)
   );
 
   const warnings: string[] = [];
@@ -88,8 +84,22 @@ export async function generateTimetable(
   // --- Start deterministic scheduling ---
   for (let day = 0; day < daysPerWeek; day++) {
     for (let period = 0; period < periodsPerDay; period++) {
+      // Reset availability for each batch for this new slot
+      batches.forEach(b => batchAvailability[batches.indexOf(b)][day][period] = true);
+      faculties.forEach(f => facultyAvailability[faculties.indexOf(f)][day][period] = true);
+      
+      // Check existing assignments in this slot to mark batches/faculties as busy
+      for (let r = 0; r < rooms.length; r++) {
+          const slot = timetable[day][period][r];
+          if (slot) {
+              batchAvailability[batches.indexOf(slot.batch)][day][period] = false;
+              facultyAvailability[faculties.indexOf(slot.faculty)][day][period] = false;
+          }
+      }
+
       for (let roomIndex = 0; roomIndex < rooms.length; roomIndex++) {
-        
+        if (timetable[day][period][roomIndex] !== null) continue; // Slot already filled
+
         // Find a class that can be scheduled in this slot
         for (let i = 0; i < classesToSchedule.length; i++) {
           const classInfo = classesToSchedule[i];
@@ -98,7 +108,7 @@ export async function generateTimetable(
           // Use a random faculty for simplicity, but could be based on subject expertise
           const facultyIndex = Math.floor(Math.random() * faculties.length);
 
-          // Check if batch and faculty are free
+          // Check if batch and faculty are free FOR THIS SPECIFIC PERIOD
           if (batchAvailability[batchIndex][day][period] && facultyAvailability[facultyIndex][day][period]) {
             
             // Assign the class
@@ -109,7 +119,7 @@ export async function generateTimetable(
               batch: classInfo.batch,
             };
 
-            // Mark batch and faculty as busy for this slot
+            // Mark batch and faculty as busy for THIS ENTIRE PERIOD across all rooms
             batchAvailability[batchIndex][day][period] = false;
             facultyAvailability[facultyIndex][day][period] = false;
 
@@ -119,23 +129,40 @@ export async function generateTimetable(
             onProgress(15 + Math.floor((scheduledClassCount / totalClasses) * 80));
             await sleep(50); // Small delay to visualize progress
             
-            break; // Move to the next room/period/day
+            break; // Move to the next room
           }
         }
       }
     }
   }
 
+  // Re-check batch availability grid for warnings after scheduling
+    const finalBatchAvailability: boolean[][][] = Array.from({ length: batches.length }, () => 
+        Array.from({ length: daysPerWeek }, () => 
+        Array.from({ length: periodsPerDay }, () => true)
+        )
+    );
+
+    for (let day = 0; day < daysPerWeek; day++) {
+        for (let period = 0; period < periodsPerDay; period++) {
+            for (let roomIndex = 0; roomIndex < rooms.length; roomIndex++) {
+                const slot = timetable[day][period][roomIndex];
+                if (slot) {
+                    const batchIndex = batches.indexOf(slot.batch);
+                    if (batchIndex !== -1) {
+                        finalBatchAvailability[batchIndex][day][period] = false;
+                    }
+                }
+            }
+        }
+    }
+
+
   // Enforce one free period per day
   for(let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
       for(let day = 0; day < daysPerWeek; day++) {
-          const busyPeriods = batchAvailability[batchIndex][day].filter(isBusy => !isBusy).length;
-          if (busyPeriods < periodsPerDay) {
-              // This day has free periods. Let's ensure there's at least one.
-              // If we need to enforce *exactly* one, more complex logic is needed.
-              // This simple solver just places classes; it doesn't guarantee free period distribution.
-          } else {
-              // This batch has no free periods on this day.
+          const busyPeriods = finalBatchAvailability[batchIndex][day].filter(isBusy => !isBusy).length;
+          if (busyPeriods === periodsPerDay) {
               warnings.push(`Could not guarantee a free period for ${batches[batchIndex]} on one or more days.`);
           }
       }
