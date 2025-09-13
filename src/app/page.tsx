@@ -15,6 +15,7 @@ import { generateTimetable } from "@/lib/solver";
 import { FacultiesManager } from "@/components/faculties-manager";
 import { RoomsManager } from "@/components/rooms-manager";
 import { BatchesManager } from "@/components/batches-manager";
+import { SubjectsManager } from "@/components/subjects-manager";
 
 type NavItem = "Dashboard" | "Faculties" | "Rooms" | "Batches" | "Subjects" | "Timetable";
 type TimetableState = "form" | "generating" | "success" | "conflict" | "error";
@@ -103,6 +104,8 @@ export default function DashboardPage() {
         return <RoomsManager />;
       case "Batches":
         return <BatchesManager />;
+      case "Subjects":
+        return <SubjectsManager />;
       default:
         return (
           <div className="flex items-center justify-center h-full">

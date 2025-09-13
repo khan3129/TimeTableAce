@@ -54,3 +54,10 @@ export interface Batch {
   name: string;
   strength: number;
 }
+
+export interface Subject {
+  id: string;
+  name: string;
+  code: string;
+  credits: number;
+}
