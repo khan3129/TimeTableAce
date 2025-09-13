@@ -1,0 +1,36 @@
+export interface TimetableInput {
+  faculties: string[];
+  rooms: string[];
+  batches: string[];
+  subjects: string[];
+  periodsPerDay: number;
+  daysPerWeek: number;
+}
+
+export interface TimetableSlot {
+  subject: string;
+  faculty: string;
+  room: string;
+  batch: string;
+}
+
+export type TimetableGrid = (TimetableSlot | null)[][][]; // Day -> Period -> Room
+
+export interface TimetableResult {
+  status: 'success';
+  timetable: TimetableGrid;
+  rooms: string[];
+  warnings: string[];
+}
+
+export interface TimetableConflict {
+  status: 'conflict';
+  conflicts: string;
+}
+
+export interface TimetableError {
+    status: 'error';
+    message: string;
+}
+
+export type GenerationResult = TimetableResult | TimetableConflict | TimetableError;
