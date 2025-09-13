@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -8,7 +9,7 @@ import { TimetableDisplay } from "@/components/timetable-display";
 import { TimetableForm, type TimetableConstraints } from "@/components/timetable-form";
 import { StatusDisplay } from "@/components/status-display";
 import { ConflictResolver } from "@/components/conflict-resolver";
-import type { GenerationResult, TimetableInput, Faculty, Room, Batch, Subject, TimetableGrid } from "@/lib/types";
+import type { GenerationResult, TimetableInput, Faculty, Room, Batch, Subject, BatchedTimetable } from "@/lib/types";
 import { generateTimetable } from "@/lib/solver";
 import { FacultiesManager } from "@/components/faculties-manager";
 import { RoomsManager } from "@/components/rooms-manager";
@@ -202,9 +203,11 @@ export default function DashboardPage() {
   };
 
 
-  const saveTimetable = async (grid: TimetableGrid, days: number, periods: number) => {
+  const saveTimetable = async (batchedGrid: BatchedTimetable, days: number, periods: number) => {
     try {
-      const flatSchedule = grid.flat(2).filter(Boolean); // Flatten and remove nulls
+      // Flatten all schedules from all batches for saving
+      const flatSchedule = Object.values(batchedGrid).flatMap(grid => grid.flat(2).filter(Boolean));
+      
       await setDoc(doc(db, "timetables", "latest"), {
         schedule: flatSchedule,
         createdAt: new Date(),
@@ -287,6 +290,7 @@ export default function DashboardPage() {
             warnings={generationResult.warnings}
             daysPerWeek={generationResult.daysPerWeek}
             periodsPerDay={generationResult.periodsPerDay}
+            batches={generationResult.batches}
           />;
         }
         return null;

@@ -18,13 +18,18 @@ export interface TimetableSlot {
 // Day -> Period -> Slot
 export type TimetableGrid = (TimetableSlot | null)[][]; 
 
+// BatchName -> TimetableGrid
+export type BatchedTimetable = Record<string, TimetableGrid>;
+
+
 export interface TimetableResult {
   status: 'success';
-  timetable: TimetableGrid;
+  timetable: BatchedTimetable;
   rooms: string[];
   warnings: string[];
   periodsPerDay: number;
   daysPerWeek: number;
+  batches: string[];
 }
 
 export interface TimetableConflict {
