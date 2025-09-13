@@ -6,13 +6,14 @@ import { getAuth } from "firebase/auth";
 // https://firebase.google.com/docs/web/setup#available-libraries
 
 // Your web app's Firebase configuration
+// PASTE YOUR FIREBASE CONFIG OBJECT HERE
 const firebaseConfig = {
-  apiKey: "AIzaSyDPG3o1wB1rY1Q4z0u4Z_5H0F6s9g2j1c",
-  authDomain: "next-app-de8e8.firebaseapp.com",
-  projectId: "next-app-de8e8",
-  storageBucket: "next-app-de8e8.appspot.com",
-  messagingSenderId: "491483322199",
-  appId: "1:491483322199:web:96e2a969966b09a6503f1b"
+  apiKey: "PASTE_YOUR_API_KEY_HERE",
+  authDomain: "PASTE_YOUR_AUTH_DOMAIN_HERE",
+  projectId: "PASTE_YOUR_PROJECT_ID_HERE",
+  storageBucket: "PASTE_YOUR_STORAGE_BUCKET_HERE",
+  messagingSenderId: "PASTE_YOUR_MESSAGING_SENDER_ID_HERE",
+  appId: "PASTE_YOUR_APP_ID_HERE"
 };
 
 // Initialize Firebase
