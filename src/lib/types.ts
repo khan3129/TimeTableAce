@@ -41,3 +41,16 @@ export interface Faculty {
   email: string;
   subjects: string[];
 }
+
+export interface Room {
+  id: string;
+  name: string;
+  capacity: number;
+  type: "Lecture Hall" | "Lab" | "Auditorium" | "Seminar Room";
+}
+
+export interface Batch {
+  id: string;
+  name: string;
+  strength: number;
+}
