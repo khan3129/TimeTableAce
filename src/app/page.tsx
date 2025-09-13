@@ -7,8 +7,14 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DashboardStats } from "@/components/dashboard-stats";
 import { TimetableDisplay } from "@/components/timetable-display";
+import { TimetableForm } from "@/components/timetable-form";
+import { StatusDisplay } from "@/components/status-display";
+import { ConflictResolver } from "@/components/conflict-resolver";
+import type { GenerationResult, TimetableGrid, TimetableInput } from "@/lib/types";
+import { generateTimetable } from "@/lib/solver";
 
 type NavItem = "Dashboard" | "Faculties" | "Rooms" | "Batches" | "Subjects" | "Timetable";
+type TimetableState = "form" | "generating" | "success" | "conflict" | "error";
 
 const navIcons: Record<NavItem, React.ElementType> = {
   Dashboard: Home,
@@ -20,37 +26,74 @@ const navIcons: Record<NavItem, React.ElementType> = {
 };
 
 export default function DashboardPage() {
-  const [activeNav, setActiveNav] = useState<NavItem>("Dashboard");
+  const [activeNav, setActiveNav] = useState<NavItem>("Timetable");
+  const [timetableState, setTimetableState] = useState<TimetableState>("form");
+  const [generationResult, setGenerationResult] = useState<GenerationResult | null>(null);
+  const [progress, setProgress] = useState(0);
+
+  const handleGenerate = async (data: TimetableInput) => {
+    setTimetableState("generating");
+    setProgress(0);
+    const result = await generateTimetable(data, setProgress);
+    setGenerationResult(result);
+
+    switch (result.status) {
+      case "success":
+        setTimetableState("success");
+        break;
+      case "conflict":
+        setTimetableState("conflict");
+        break;
+      case "error":
+        setTimetableState("error");
+        break;
+    }
+  };
+  
+  const handleRerun = () => {
+    setTimetableState("form");
+    setGenerationResult(null);
+  }
+
+  const renderTimetableContent = () => {
+    switch (timetableState) {
+      case "form":
+        return <TimetableForm onGenerate={handleGenerate} isGenerating={false} />;
+      case "generating":
+        return <StatusDisplay state="generating" progress={progress} error="" />;
+      case "success":
+        if (generationResult?.status === 'success') {
+          return <TimetableDisplay 
+            timetable={generationResult.timetable} 
+            rooms={generationResult.rooms}
+            warnings={generationResult.warnings}
+            daysPerWeek={5} // This should come from form input later
+            periodsPerDay={6} // This should come from form input later
+          />;
+        }
+        return null;
+      case "conflict":
+        if (generationResult?.status === 'conflict') {
+          return <ConflictResolver conflicts={generationResult.conflicts} onRerun={handleRerun} />;
+        }
+        return null;
+      case "error":
+         if (generationResult?.status === 'error') {
+          return <StatusDisplay state="error" progress={0} error={generationResult.message} />;
+        }
+        return null;
+      default:
+        return null;
+    }
+  };
+
 
   const renderContent = () => {
     switch (activeNav) {
       case "Dashboard":
         return <DashboardStats />;
       case "Timetable":
-        const mockTimetable = Array.from({ length: 5 }, () =>
-          Array.from({ length: 6 }, () =>
-            Array.from({ length: 2 }, (_, roomIndex) => {
-              if (Math.random() > 0.5) {
-                return {
-                  subject: `Subject ${Math.floor(Math.random() * 5) + 1}`,
-                  faculty: `Faculty ${Math.floor(Math.random() * 3) + 1}`,
-                  batch: `Batch ${String.fromCharCode(65 + Math.floor(Math.random() * 2))}`,
-                  room: `Room ${101 + roomIndex}`,
-                };
-              }
-              return null;
-            })
-          )
-        );
-        return (
-          <TimetableDisplay
-            timetable={mockTimetable}
-            rooms={["Room 101", "Room 102"]}
-            warnings={[]}
-            daysPerWeek={5}
-            periodsPerDay={6}
-          />
-        );
+        return renderTimetableContent();
       default:
         return (
           <div className="flex items-center justify-center h-full">
