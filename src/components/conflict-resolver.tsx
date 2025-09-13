@@ -32,7 +32,7 @@ export function ConflictResolver({ conflicts, onRerun }: ConflictResolverProps) 
 
   return (
     <div className="flex flex-col h-full items-center justify-center">
-      <Card className="w-full max-w-2xl">
+      <Card className="w-full max-w-2xl bg-card/50 backdrop-blur-sm border-border/50 shadow-lg transition-all hover:shadow-primary/20">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Swords className="h-6 w-6 text-destructive" />
@@ -48,9 +48,9 @@ export function ConflictResolver({ conflicts, onRerun }: ConflictResolverProps) 
             <AlertDescription>{conflicts}</AlertDescription>
           </Alert>
 
-          <Alert>
-            <Wand2 className="h-4 w-4" />
-            <AlertTitle>AI-Powered Suggestions</AlertTitle>
+          <Alert className="bg-secondary/50 border-secondary">
+            <Wand2 className="h-4 w-4 text-primary" />
+            <AlertTitle className="text-primary">AI-Powered Suggestions</AlertTitle>
             <AlertDescription>
               {isLoading ? (
                 <div className="space-y-2 mt-2">
@@ -65,8 +65,8 @@ export function ConflictResolver({ conflicts, onRerun }: ConflictResolverProps) 
           </Alert>
         </CardContent>
         <CardFooter>
-          <Button onClick={onRerun} className="w-full">
-            Adjust Inputs & Rerun
+          <Button onClick={onRerun} className="w-full transition-all hover:scale-105">
+            Adjust Inputs &amp; Rerun
           </Button>
         </CardFooter>
       </Card>

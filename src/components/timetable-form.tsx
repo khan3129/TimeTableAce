@@ -53,11 +53,11 @@ export function TimetableForm({ onGenerate, isGenerating }: TimetableFormProps) 
   }
 
   return (
-    <Card>
+    <Card className="bg-card/50 backdrop-blur-sm border-border/50 shadow-lg transition-all hover:shadow-primary/20">
       <CardHeader>
-        <CardTitle>Resources & Constraints</CardTitle>
+        <CardTitle>Resources &amp; Constraints</CardTitle>
         <CardDescription>
-          Provide the necessary inputs for timetable generation.
+          Provide the inputs for timetable generation.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -148,7 +148,7 @@ export function TimetableForm({ onGenerate, isGenerating }: TimetableFormProps) 
               />
             </div>
             
-            <Button type="submit" className="w-full" disabled={isGenerating}>
+            <Button type="submit" className="w-full transition-all hover:scale-105" disabled={isGenerating}>
               {isGenerating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isGenerating ? "Generating..." : "Generate Timetable"}
             </Button>

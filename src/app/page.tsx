@@ -1,111 +1,124 @@
 "use client";
 
 import { useState } from "react";
-import type { TimetableInput, TimetableGrid, GenerationResult } from "@/lib/types";
-import { generateTimetable } from "@/lib/solver";
-import { TimetableForm } from "@/components/timetable-form";
-import { StatusDisplay } from "@/components/status-display";
-import { ConflictResolver } from "@/components/conflict-resolver";
+import { Bell, Book, Building, Calendar, Home, Search, Users } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { DashboardStats } from "@/components/dashboard-stats";
 import { TimetableDisplay } from "@/components/timetable-display";
-import { Logo } from "@/components/icons";
-import { Separator } from "@/components/ui/separator";
 
-type GenerationState = "idle" | "generating" | "success" | "conflict" | "error";
+type NavItem = "Dashboard" | "Faculties" | "Rooms" | "Batches" | "Subjects" | "Timetable";
 
-export default function Home() {
-  const [generationState, setGenerationState] = useState<GenerationState>("idle");
-  const [progress, setProgress] = useState(0);
-  const [timetableData, setTimetableData] = useState<TimetableGrid | null>(null);
-  const [timetableRooms, setTimetableRooms] = useState<string[]>([]);
-  const [warnings, setWarnings] = useState<string[]>([]);
-  const [conflicts, setConflicts] = useState<string>("");
-  const [error, setError] = useState<string>("");
-  const [isGenerating, setIsGenerating] = useState(false);
+const navIcons: Record<NavItem, React.ElementType> = {
+  Dashboard: Home,
+  Faculties: Users,
+  Rooms: Building,
+  Batches: Users,
+  Subjects: Book,
+  Timetable: Calendar,
+};
 
-  const handleProgress = (value: number) => {
-    setProgress(value);
-  };
+export default function DashboardPage() {
+  const [activeNav, setActiveNav] = useState<NavItem>("Dashboard");
 
-  const handleGenerate = async (data: TimetableInput) => {
-    setIsGenerating(true);
-    setGenerationState("generating");
-    setProgress(0);
-    setTimetableData(null);
-    setConflicts("");
-    setError("");
-
-    const result: GenerationResult = await generateTimetable(data, handleProgress);
-
-    switch (result.status) {
-      case "success":
-        setTimetableData(result.timetable);
-        setTimetableRooms(result.rooms);
-        setWarnings(result.warnings);
-        setGenerationState("success");
-        break;
-      case "conflict":
-        setConflicts(result.conflicts);
-        setGenerationState("conflict");
-        break;
-      case "error":
-        setError(result.message);
-        setGenerationState("error");
-        break;
+  const renderContent = () => {
+    switch (activeNav) {
+      case "Dashboard":
+        return <DashboardStats />;
+      case "Timetable":
+        const mockTimetable = Array.from({ length: 5 }, () =>
+          Array.from({ length: 6 }, () =>
+            Array.from({ length: 2 }, (_, roomIndex) => {
+              if (Math.random() > 0.5) {
+                return {
+                  subject: `Subject ${Math.floor(Math.random() * 5) + 1}`,
+                  faculty: `Faculty ${Math.floor(Math.random() * 3) + 1}`,
+                  batch: `Batch ${String.fromCharCode(65 + Math.floor(Math.random() * 2))}`,
+                  room: `Room ${101 + roomIndex}`,
+                };
+              }
+              return null;
+            })
+          )
+        );
+        return (
+          <TimetableDisplay
+            timetable={mockTimetable}
+            rooms={["Room 101", "Room 102"]}
+            warnings={[]}
+            daysPerWeek={5}
+            periodsPerDay={6}
+          />
+        );
+      default:
+        return (
+          <div className="flex items-center justify-center h-full">
+            <p className="text-2xl text-muted-foreground">{activeNav} section coming soon.</p>
+          </div>
+        );
     }
-    setIsGenerating(false);
   };
-
-  const handleRerun = () => {
-    setGenerationState("idle");
-    setProgress(0);
-    setTimetableData(null);
-    setConflicts("");
-    setError("");
-  };
-
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-muted/40">
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6 py-4">
-        <div className="flex items-center gap-2">
-          <Logo className="h-8 w-8 text-primary" />
-          <h1 className="text-2xl font-bold font-headline tracking-tight">
-            TimeTableAce
-          </h1>
-        </div>
-      </header>
-      <main className="flex flex-1 flex-col gap-4 p-4 sm:px-6 sm:py-0 md:gap-8 lg:flex-row">
-        <div className="grid flex-1 items-start gap-4 md:gap-8 lg:max-w-[400px] xl:max-w-[450px]">
-          <TimetableForm onGenerate={handleGenerate} isGenerating={isGenerating} />
-        </div>
-        <div className="flex-1 rounded-xl border bg-card text-card-foreground shadow">
-          <div className="p-6 h-full">
-            {generationState === "idle" && (
-              <div className="flex flex-col items-center justify-center h-full text-center">
-                <div className="text-2xl font-semibold">Welcome to TimeTableAce</div>
-                <p className="text-muted-foreground mt-2">
-                  Enter your resources on the left and click "Generate Timetable" to begin.
-                </p>
-              </div>
-            )}
-            {(generationState === "generating" || generationState === "error") && (
-              <StatusDisplay state={generationState} progress={progress} error={error} />
-            )}
-            {generationState === "conflict" && (
-              <ConflictResolver conflicts={conflicts} onRerun={handleRerun} />
-            )}
-            {generationState === "success" && timetableData && (
-              <TimetableDisplay
-                timetable={timetableData}
-                rooms={timetableRooms}
-                warnings={warnings}
-                daysPerWeek={5} // Assuming 5 days, should be dynamic from form
-                periodsPerDay={6} // Assuming 6 periods, should be dynamic from form
-              />
-            )}
+    <div className="flex min-h-screen w-full bg-background text-foreground">
+      {/* Sidebar */}
+      <aside className="fixed left-0 top-0 z-40 flex h-full w-16 flex-col items-center justify-between border-r border-border bg-card/50 backdrop-blur-sm py-4">
+        <div>
+          <div className="p-2 mb-4">
+            <Calendar className="h-8 w-8 text-primary" />
           </div>
+          <nav className="flex flex-col items-center gap-2">
+            {(Object.keys(navIcons) as NavItem[]).map((item) => {
+              const Icon = navIcons[item];
+              return (
+                <Button
+                  key={item}
+                  variant={activeNav === item ? "secondary" : "ghost"}
+                  size="icon"
+                  className="rounded-lg transition-all duration-300 hover:scale-110"
+                  onClick={() => setActiveNav(item)}
+                  aria-label={item}
+                >
+                  <Icon className="h-5 w-5" />
+                </Button>
+              );
+            })}
+          </nav>
         </div>
-      </main>
+      </aside>
+
+      <div className="flex flex-1 flex-col ml-16">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-card/50 backdrop-blur-sm px-6">
+          <h1 className="text-2xl font-bold text-primary">{activeNav}</h1>
+          <div className="flex items-center gap-4">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                type="search"
+                placeholder="Search..."
+                className="pl-8 sm:w-[300px] md:w-[200px] lg:w-[300px] bg-background/50 rounded-lg"
+              />
+            </div>
+            <Button variant="ghost" size="icon" className="rounded-full">
+              <Bell className="h-5 w-5" />
+              <span className="sr-only">Notifications</span>
+            </Button>
+            <Avatar className="h-9 w-9">
+              <AvatarImage src="https://i.pravatar.cc/150?u=a042581f4e29026704d" alt="@shadcn" />
+              <AvatarFallback>U</AvatarFallback>
+            </Avatar>
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="flex-1 overflow-auto p-6">
+          <div className="transition-all duration-500">
+            {renderContent()}
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
