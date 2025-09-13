@@ -1,23 +1,20 @@
 "use client";
 
 import type { Batch } from "@/lib/types";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { db } from "@/lib/firebase";
+import { collection, onSnapshot, addDoc, deleteDoc, doc } from "firebase/firestore";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { PlusCircle, Trash2 } from "lucide-react";
+import { PlusCircle, Trash2, Loader2 } from "lucide-react";
 import { ScrollArea } from "./ui/scroll-area";
-
-const initialBatches: Batch[] = [
-  { id: "1", name: "Computer Science 2024", strength: 60 },
-  { id: "2", name: "Mechanical Eng. 2024", strength: 55 },
-  { id: "3", name: "Electronics 2025", strength: 50 },
-];
+import { Skeleton } from "./ui/skeleton";
 
 const batchFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
@@ -25,8 +22,18 @@ const batchFormSchema = z.object({
 });
 
 export function BatchesManager() {
-  const [batches, setBatches] = useState<Batch[]>(initialBatches);
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = onSnapshot(collection(db, "batches"), (snapshot) => {
+      const batchesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Batch[];
+      setBatches(batchesData);
+      setIsLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
 
   const form = useForm<z.infer<typeof batchFormSchema>>({
     resolver: zodResolver(batchFormSchema),
@@ -36,19 +43,25 @@ export function BatchesManager() {
     },
   });
 
-  const onSubmit = (values: z.infer<typeof batchFormSchema>) => {
-    const newBatch: Batch = {
-      id: (batches.length + 1).toString(),
-      name: values.name,
-      strength: values.strength,
-    };
-    setBatches([...batches, newBatch]);
-    form.reset();
-    setShowAddForm(false);
+  const onSubmit = async (values: z.infer<typeof batchFormSchema>) => {
+    try {
+      await addDoc(collection(db, "batches"), {
+        name: values.name,
+        strength: values.strength,
+      });
+      form.reset();
+      setShowAddForm(false);
+    } catch (error) {
+      console.error("Error adding batch: ", error);
+    }
   };
 
-  const deleteBatch = (id: string) => {
-    setBatches(batches.filter(b => b.id !== id));
+  const deleteBatch = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, "batches", id));
+    } catch (error) {
+      console.error("Error deleting batch: ", error);
+    }
   };
 
   return (
@@ -102,7 +115,10 @@ export function BatchesManager() {
                   </div>
                   <div className="flex justify-end gap-2">
                         <Button type="button" variant="outline" onClick={() => setShowAddForm(false)}>Cancel</Button>
-                      <Button type="submit">Save Batch</Button>
+                      <Button type="submit" disabled={form.formState.isSubmitting}>
+                        {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Save Batch
+                      </Button>
                   </div>
                 </form>
               </Form>
@@ -121,17 +137,31 @@ export function BatchesManager() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {batches.map((batch) => (
-                  <TableRow key={batch.id}>
-                    <TableCell className="font-medium">{batch.name}</TableCell>
-                    <TableCell className="text-muted-foreground">{batch.strength}</TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="icon" onClick={() => deleteBatch(batch.id)}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                {isLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={3} className="h-24 text-center">
+                      <Skeleton className="w-full h-8" />
                     </TableCell>
                   </TableRow>
-                ))}
+                ) : batches.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={3} className="h-24 text-center">
+                      No batches found. Add one to get started.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  batches.map((batch) => (
+                    <TableRow key={batch.id}>
+                      <TableCell className="font-medium">{batch.name}</TableCell>
+                      <TableCell className="text-muted-foreground">{batch.strength}</TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="icon" onClick={() => deleteBatch(batch.id)}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
           </ScrollArea>

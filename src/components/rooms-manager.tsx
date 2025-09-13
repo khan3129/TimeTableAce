@@ -1,26 +1,22 @@
 "use client";
 
 import type { Room } from "@/lib/types";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { db } from "@/lib/firebase";
+import { collection, onSnapshot, addDoc, deleteDoc, doc } from "firebase/firestore";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PlusCircle, Trash2 } from "lucide-react";
+import { PlusCircle, Trash2, Loader2 } from "lucide-react";
 import { ScrollArea } from "./ui/scroll-area";
 import { Badge } from "./ui/badge";
-
-const initialRooms: Room[] = [
-  { id: "1", name: "Room 101", capacity: 60, type: "Lecture Hall" },
-  { id: "2", name: "Room 102", capacity: 60, type: "Lecture Hall" },
-  { id: "3", name: "Lab A", capacity: 30, type: "Lab" },
-  { id: "4", name: "Auditorium", capacity: 150, type: "Auditorium" },
-];
+import { Skeleton } from "./ui/skeleton";
 
 const roomFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
@@ -29,8 +25,18 @@ const roomFormSchema = z.object({
 });
 
 export function RoomsManager() {
-  const [rooms, setRooms] = useState<Room[]>(initialRooms);
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = onSnapshot(collection(db, "rooms"), (snapshot) => {
+      const roomsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Room[];
+      setRooms(roomsData);
+      setIsLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
 
   const form = useForm<z.infer<typeof roomFormSchema>>({
     resolver: zodResolver(roomFormSchema),
@@ -41,20 +47,26 @@ export function RoomsManager() {
     },
   });
 
-  const onSubmit = (values: z.infer<typeof roomFormSchema>) => {
-    const newRoom: Room = {
-      id: (rooms.length + 1).toString(),
-      name: values.name,
-      capacity: values.capacity,
-      type: values.type,
-    };
-    setRooms([...rooms, newRoom]);
-    form.reset();
-    setShowAddForm(false);
+  const onSubmit = async (values: z.infer<typeof roomFormSchema>) => {
+    try {
+      await addDoc(collection(db, "rooms"), {
+        name: values.name,
+        capacity: values.capacity,
+        type: values.type,
+      });
+      form.reset();
+      setShowAddForm(false);
+    } catch (error) {
+      console.error("Error adding room: ", error);
+    }
   };
 
-  const deleteRoom = (id: string) => {
-    setRooms(rooms.filter(r => r.id !== id));
+  const deleteRoom = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, "rooms", id));
+    } catch (error) {
+      console.error("Error deleting room: ", error);
+    }
   };
 
   return (
@@ -131,7 +143,10 @@ export function RoomsManager() {
                   </div>
                   <div className="flex justify-end gap-2">
                         <Button type="button" variant="outline" onClick={() => setShowAddForm(false)}>Cancel</Button>
-                      <Button type="submit">Save Room</Button>
+                      <Button type="submit" disabled={form.formState.isSubmitting}>
+                        {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Save Room
+                      </Button>
                   </div>
                 </form>
               </Form>
@@ -151,20 +166,34 @@ export function RoomsManager() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rooms.map((room) => (
-                  <TableRow key={room.id}>
-                    <TableCell className="font-medium">{room.name}</TableCell>
-                    <TableCell>
-                      <Badge variant="secondary">{room.type}</Badge>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{room.capacity}</TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="icon" onClick={() => deleteRoom(room.id)}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                {isLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="h-24 text-center">
+                       <Skeleton className="w-full h-8" />
                     </TableCell>
                   </TableRow>
-                ))}
+                ) : rooms.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="h-24 text-center">
+                      No rooms found. Add one to get started.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  rooms.map((room) => (
+                    <TableRow key={room.id}>
+                      <TableCell className="font-medium">{room.name}</TableCell>
+                      <TableCell>
+                        <Badge variant="secondary">{room.type}</Badge>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{room.capacity}</TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="icon" onClick={() => deleteRoom(room.id)}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
           </ScrollArea>

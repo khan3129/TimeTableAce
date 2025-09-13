@@ -1,24 +1,20 @@
 "use client";
 
 import type { Subject } from "@/lib/types";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { db } from "@/lib/firebase";
+import { collection, onSnapshot, addDoc, deleteDoc, doc } from "firebase/firestore";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { PlusCircle, Trash2 } from "lucide-react";
+import { PlusCircle, Trash2, Loader2 } from "lucide-react";
 import { ScrollArea } from "./ui/scroll-area";
-
-const initialSubjects: Subject[] = [
-  { id: "1", name: "Introduction to Programming", code: "CS101", credits: 3 },
-  { id: "2", name: "Data Structures", code: "CS201", credits: 4 },
-  { id: "3", name: "Calculus I", code: "MATH101", credits: 4 },
-  { id: "4", name: "Physics for Engineers", code: "PHY101", credits: 4 },
-];
+import { Skeleton } from "./ui/skeleton";
 
 const subjectFormSchema = z.object({
   name: z.string().min(3, "Name must be at least 3 characters."),
@@ -27,8 +23,18 @@ const subjectFormSchema = z.object({
 });
 
 export function SubjectsManager() {
-  const [subjects, setSubjects] = useState<Subject[]>(initialSubjects);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
+
+   useEffect(() => {
+    const unsubscribe = onSnapshot(collection(db, "subjects"), (snapshot) => {
+      const subjectsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Subject[];
+      setSubjects(subjectsData);
+      setIsLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
 
   const form = useForm<z.infer<typeof subjectFormSchema>>({
     resolver: zodResolver(subjectFormSchema),
@@ -39,20 +45,26 @@ export function SubjectsManager() {
     },
   });
 
-  const onSubmit = (values: z.infer<typeof subjectFormSchema>) => {
-    const newSubject: Subject = {
-      id: (subjects.length + 1).toString(),
-      name: values.name,
-      code: values.code,
-      credits: values.credits,
-    };
-    setSubjects([...subjects, newSubject]);
-    form.reset();
-    setShowAddForm(false);
+  const onSubmit = async (values: z.infer<typeof subjectFormSchema>) => {
+    try {
+      await addDoc(collection(db, "subjects"), {
+        name: values.name,
+        code: values.code,
+        credits: values.credits,
+      });
+      form.reset();
+      setShowAddForm(false);
+    } catch (error) {
+      console.error("Error adding subject: ", error);
+    }
   };
 
-  const deleteSubject = (id: string) => {
-    setSubjects(subjects.filter(s => s.id !== id));
+  const deleteSubject = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, "subjects", id));
+    } catch (error) {
+      console.error("Error deleting subject: ", error);
+    }
   };
 
   return (
@@ -119,7 +131,10 @@ export function SubjectsManager() {
                   </div>
                   <div className="flex justify-end gap-2">
                         <Button type="button" variant="outline" onClick={() => setShowAddForm(false)}>Cancel</Button>
-                      <Button type="submit">Save Subject</Button>
+                      <Button type="submit" disabled={form.formState.isSubmitting}>
+                        {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Save Subject
+                      </Button>
                   </div>
                 </form>
               </Form>
@@ -139,18 +154,32 @@ export function SubjectsManager() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {subjects.map((subject) => (
-                  <TableRow key={subject.id}>
-                    <TableCell className="font-medium">{subject.name}</TableCell>
-                    <TableCell className="text-muted-foreground">{subject.code}</TableCell>
-                    <TableCell className="text-muted-foreground">{subject.credits}</TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="icon" onClick={() => deleteSubject(subject.id)}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                 {isLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="h-24 text-center">
+                      <Skeleton className="w-full h-8" />
                     </TableCell>
                   </TableRow>
-                ))}
+                ) : subjects.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="h-24 text-center">
+                      No subjects found. Add one to get started.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  subjects.map((subject) => (
+                    <TableRow key={subject.id}>
+                      <TableCell className="font-medium">{subject.name}</TableCell>
+                      <TableCell className="text-muted-foreground">{subject.code}</TableCell>
+                      <TableCell className="text-muted-foreground">{subject.credits}</TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="icon" onClick={() => deleteSubject(subject.id)}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
           </ScrollArea>

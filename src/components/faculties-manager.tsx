@@ -1,24 +1,21 @@
 "use client";
 
 import type { Faculty } from "@/lib/types";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { db } from "@/lib/firebase";
+import { collection, onSnapshot, addDoc, deleteDoc, doc } from "firebase/firestore";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { PlusCircle, Trash2 } from "lucide-react";
+import { PlusCircle, Trash2, Loader2 } from "lucide-react";
 import { ScrollArea } from "./ui/scroll-area";
-
-const initialFaculties: Faculty[] = [
-  { id: "1", name: "Prof. Smith", email: "smith@example.com", subjects: ["Math", "Physics"] },
-  { id: "2", name: "Prof. Jones", email: "jones@example.com", subjects: ["History", "Literature"] },
-  { id: "3", name: "Prof. Lee", email: "lee@example.com", subjects: ["Computer Science", "AI"] },
-];
+import { Skeleton } from "./ui/skeleton";
 
 const facultyFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
@@ -27,8 +24,18 @@ const facultyFormSchema = z.object({
 });
 
 export function FacultiesManager() {
-  const [faculties, setFaculties] = useState<Faculty[]>(initialFaculties);
+  const [faculties, setFaculties] = useState<Faculty[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = onSnapshot(collection(db, "faculties"), (snapshot) => {
+      const facultiesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Faculty[];
+      setFaculties(facultiesData);
+      setIsLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
 
   const form = useForm<z.infer<typeof facultyFormSchema>>({
     resolver: zodResolver(facultyFormSchema),
@@ -39,20 +46,26 @@ export function FacultiesManager() {
     },
   });
 
-  const onSubmit = (values: z.infer<typeof facultyFormSchema>) => {
-    const newFaculty: Faculty = {
-      id: (faculties.length + 1).toString(),
-      name: values.name,
-      email: values.email,
-      subjects: values.subjects.split(',').map(s => s.trim()).filter(Boolean),
-    };
-    setFaculties([...faculties, newFaculty]);
-    form.reset();
-    setShowAddForm(false);
+  const onSubmit = async (values: z.infer<typeof facultyFormSchema>) => {
+    try {
+      await addDoc(collection(db, "faculties"), {
+        name: values.name,
+        email: values.email,
+        subjects: values.subjects.split(',').map(s => s.trim()).filter(Boolean),
+      });
+      form.reset();
+      setShowAddForm(false);
+    } catch (error) {
+      console.error("Error adding faculty: ", error);
+    }
   };
 
-  const deleteFaculty = (id: string) => {
-    setFaculties(faculties.filter(f => f.id !== id));
+  const deleteFaculty = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, "faculties", id));
+    } catch (error) {
+      console.error("Error deleting faculty: ", error);
+    }
   };
 
   return (
@@ -119,7 +132,10 @@ export function FacultiesManager() {
                   />
                   <div className="flex justify-end gap-2">
                         <Button type="button" variant="outline" onClick={() => setShowAddForm(false)}>Cancel</Button>
-                      <Button type="submit">Save Faculty</Button>
+                      <Button type="submit" disabled={form.formState.isSubmitting}>
+                        {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Save Faculty
+                      </Button>
                   </div>
                 </form>
               </Form>
@@ -139,24 +155,38 @@ export function FacultiesManager() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {faculties.map((faculty) => (
-                  <TableRow key={faculty.id}>
-                    <TableCell className="font-medium">{faculty.name}</TableCell>
-                    <TableCell className="text-muted-foreground">{faculty.email}</TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {faculty.subjects.map(subject => (
-                          <Badge key={subject} variant="secondary">{subject}</Badge>
-                        ))}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="icon" onClick={() => deleteFaculty(faculty.id)}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                {isLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="h-24 text-center">
+                      <Skeleton className="w-full h-8" />
                     </TableCell>
                   </TableRow>
-                ))}
+                ) : faculties.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="h-24 text-center">
+                      No faculties found. Add one to get started.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  faculties.map((faculty) => (
+                    <TableRow key={faculty.id}>
+                      <TableCell className="font-medium">{faculty.name}</TableCell>
+                      <TableCell className="text-muted-foreground">{faculty.email}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {faculty.subjects.map(subject => (
+                            <Badge key={subject} variant="secondary">{subject}</Badge>
+                          ))}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="icon" onClick={() => deleteFaculty(faculty.id)}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
           </ScrollArea>

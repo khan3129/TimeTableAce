@@ -3,6 +3,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Users, Building, Book, Percent } from "lucide-react"
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts"
+import { useFirestoreCount } from "@/hooks/use-firestore-count"
+import { Skeleton } from "./ui/skeleton"
 
 const facultyData = [
   { name: 'Prof. Smith', workload: 80 },
@@ -20,12 +22,17 @@ const roomData = [
 ]
 
 export function DashboardStats() {
+  const facultiesCount = useFirestoreCount('faculties');
+  const roomsCount = useFirestoreCount('rooms');
+  const subjectsCount = useFirestoreCount('subjects');
+  const batchesCount = useFirestoreCount('batches');
+
   return (
     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-      <StatCard title="Total Faculties" value="12" icon={Users} />
-      <StatCard title="Total Rooms" value="8" icon={Building} />
-      <StatCard title="Total Subjects" value="25" icon={Book} />
-      <StatCard title="Overall Utilization" value="85%" icon={Percent} />
+      <StatCard title="Total Faculties" value={facultiesCount} icon={Users} />
+      <StatCard title="Total Rooms" value={roomsCount} icon={Building} />
+      <StatCard title="Total Subjects" value={subjectsCount} icon={Book} />
+      <StatCard title="Total Batches" value={batchesCount} icon={Users} />
       
       <ChartCard title="Faculty Workload" data={facultyData} dataKey="workload" />
       <ChartCard title="Room Utilization" data={roomData} dataKey="usage" />
@@ -33,7 +40,7 @@ export function DashboardStats() {
   )
 }
 
-function StatCard({ title, value, icon: Icon }: { title: string; value: string; icon: React.ElementType }) {
+function StatCard({ title, value, icon: Icon }: { title: string; value: number | null; icon: React.ElementType }) {
   return (
     <Card className="bg-card/50 backdrop-blur-sm border-border/50 shadow-lg transition-all hover:scale-105 hover:shadow-primary/20">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -41,7 +48,11 @@ function StatCard({ title, value, icon: Icon }: { title: string; value: string; 
         <Icon className="h-4 w-4 text-muted-foreground" />
       </CardHeader>
       <CardContent>
-        <div className="text-2xl font-bold">{value}</div>
+        {value === null ? (
+          <Skeleton className="h-8 w-1/4" />
+        ) : (
+          <div className="text-2xl font-bold">{value}</div>
+        )}
       </CardContent>
     </Card>
   )
