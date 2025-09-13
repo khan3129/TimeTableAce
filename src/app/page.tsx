@@ -44,7 +44,7 @@ export default function DashboardPage() {
   const [progress, setProgress] = useState(0);
   const { toast } = useToast();
 
-  const [faculties, setFaculties] = useState<string[]>([]);
+  const [faculties, setFaculties] = useState<Faculty[]>([]);
   const [rooms, setRooms] = useState<string[]>([]);
   const [batches, setBatches] = useState<string[]>([]);
   const [subjects, setSubjects] = useState<string[]>([]);
@@ -78,7 +78,7 @@ export default function DashboardPage() {
     if (!user) return; // Don't fetch if user isn't logged in
 
     const unsubFaculties = onSnapshot(collection(db, "faculties"), (snapshot) => {
-      setFaculties(snapshot.docs.map(doc => (doc.data() as Faculty).name));
+      setFaculties(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Faculty)));
     });
     const unsubRooms = onSnapshot(collection(db, "rooms"), (snapshot) => {
       setRooms(snapshot.docs.map(doc => (doc.data() as Room).name));

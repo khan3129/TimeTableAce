@@ -1,6 +1,7 @@
 
+
 export interface TimetableInput {
-  faculties: string[];
+  faculties: Faculty[];
   rooms: string[];
   batches: string[];
   subjects: string[];

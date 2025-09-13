@@ -7,18 +7,31 @@ async function validateResources(input: TimetableInput): Promise<{ isValid: bool
   const { subjects, batches, rooms, faculties } = input;
 
   if (!subjects.length || !batches.length || !rooms.length || !faculties.length) {
-    return { 
-        isValid: false, 
-        message: "Please ensure you have added at least one faculty, room, batch, and subject in the management sections before generating a timetable." 
+    return {
+      isValid: false,
+      message: "Please ensure you have added at least one faculty, room, batch, and subject in the management sections before generating a timetable."
     };
   }
-  
-  if (batches.length > rooms.length) {
+
+  const facultyWithSubjects = faculties.filter(f => f.subjects && f.subjects.length > 0);
+  if (facultyWithSubjects.length === 0) {
       return {
           isValid: false,
-          message: `Not enough rooms to schedule all batches simultaneously. You have ${batches.length} batches but only ${rooms.length} rooms. Please add more rooms.`
+          message: "No faculties have assigned subjects. Please edit your faculties and assign subjects to them."
       }
   }
+
+  // Check if there is at least one faculty for each subject
+  for (const subject of subjects) {
+      const canTeach = faculties.some(f => f.subjects.includes(subject));
+      if (!canTeach) {
+          return {
+              isValid: false,
+              message: `No faculty available to teach ${subject}. Please assign a faculty to this subject.`
+          }
+      }
+  }
+
 
   return { isValid: true };
 }
@@ -27,7 +40,7 @@ export async function generateTimetable(
   input: TimetableInput,
   onProgress: (progress: number) => void
 ): Promise<GenerationResult> {
-  
+
   onProgress(5);
   await sleep(200);
 
@@ -47,7 +60,7 @@ export async function generateTimetable(
       Array.from({ length: periodsPerDay }, () => null)
     );
   });
-  
+
   const totalSlotsToFill = batches.length * daysPerWeek * periodsPerDay;
   let filledSlots = 0;
 
@@ -59,6 +72,9 @@ export async function generateTimetable(
       subjectScheduleCount[batch][subject] = 0;
     });
   });
+  
+  const facultyMap = new Map<string, Faculty>(faculties.map(f => [f.name, f]));
+
 
   // Main scheduling loop
   for (let day = 0; day < daysPerWeek; day++) {
@@ -66,16 +82,33 @@ export async function generateTimetable(
       // Sets to track resource usage in this specific time slot to prevent clashes
       const facultyBusyInSlot = new Set<string>();
       const roomsUsedInSlot = new Set<string>();
-      
-      for (const batch of batches) {
-        // Find the least scheduled subject for this batch
-        const subject = subjects.sort((a, b) => {
-            return subjectScheduleCount[batch][a] - subjectScheduleCount[batch][b];
-        })[0];
 
-        // Find a faculty who is free in this slot
-        const availableFaculty = faculties.find(f => !facultyBusyInSlot.has(f));
-        if (!availableFaculty) continue; // No faculty available for this batch in this slot
+      for (const batch of batches) {
+         if (batchedTimetable[batch][day][period]) continue; // Slot is already filled
+
+        // Find the least scheduled subject for this batch that can be taught
+        let assignedSubject = null;
+        const sortedSubjects = subjects.sort((a, b) => subjectScheduleCount[batch][a] - subjectScheduleCount[batch][b]);
+
+        for(const subject of sortedSubjects) {
+            // Find a qualified faculty who is free in this slot
+            const availableFaculty = faculties.find(f => 
+                f.subjects.includes(subject) && !facultyBusyInSlot.has(f.name)
+            );
+            if(availableFaculty){
+                assignedSubject = subject;
+                break;
+            }
+        }
+
+        if(!assignedSubject){
+            continue; // Could not find a subject with an available qualified teacher
+        }
+
+        // Find a qualified and available faculty for this subject
+        const qualifiedFaculties = faculties.filter(f => f.subjects.includes(assignedSubject!) && !facultyBusyInSlot.has(f.name));
+        const availableFaculty = qualifiedFaculties[0]; // Pick the first one
+        if (!availableFaculty) continue;
 
         // Find a room that is free in this slot
         const availableRoom = rooms.find(r => !roomsUsedInSlot.has(r));
@@ -83,32 +116,32 @@ export async function generateTimetable(
 
         // If we found resources, schedule the class
         const slot: TimetableSlot = {
-            subject,
-            faculty: availableFaculty,
-            room: availableRoom,
-            batch
+          subject: assignedSubject,
+          faculty: availableFaculty.name,
+          room: availableRoom,
+          batch
         };
-        
+
         batchedTimetable[batch][day][period] = slot;
 
         // Mark resources as used for this day/period
-        facultyBusyInSlot.add(availableFaculty);
+        facultyBusyInSlot.add(availableFaculty.name);
         roomsUsedInSlot.add(availableRoom);
-        subjectScheduleCount[batch][subject]++;
+        subjectScheduleCount[batch][assignedSubject]++;
         filledSlots++;
-        
+
         onProgress(15 + Math.floor((filledSlots / totalSlotsToFill) * 80));
         await sleep(1);
       }
     }
   }
-  
+
   if (filledSlots < totalSlotsToFill) {
-      onProgress(100);
-      return {
-          status: 'conflict',
-          conflicts: `Could not schedule all classes to create a full timetable due to resource conflicts. ${totalSlotsToFill - filledSlots} classes could not be placed. Consider adding more rooms or faculties.`,
-      };
+    onProgress(100);
+    return {
+      status: 'conflict',
+      conflicts: `Could not schedule all classes to create a full timetable due to resource conflicts. ${totalSlotsToFill - filledSlots} classes could not be placed. Consider adding more rooms or faculties, or check faculty subject assignments.`,
+    };
   }
 
   onProgress(100);
