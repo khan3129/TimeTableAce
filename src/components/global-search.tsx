@@ -4,23 +4,24 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Input } from '@/components/ui/input';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Search, Users, Building, Book, Loader2 } from 'lucide-react';
 import type { Faculty, Room, Batch, Subject } from '@/lib/types';
 import { debounce } from 'lodash';
 
-type SearchResult = (Faculty | Room | Batch | Subject) & { type: 'Faculties' | 'Rooms' | 'Batches' | 'Subjects' };
+type SearchResult = (Faculty | Room | Batch | Subject) & { 
+  type: 'Faculties' | 'Rooms' | 'Batches' | 'Subjects';
+  subtitle?: string; 
+};
 
 interface GlobalSearchProps {
     onResultClick: (itemType: 'Faculties' | 'Rooms' | 'Batches' | 'Subjects', itemId: string) => void;
 }
 
 const collectionMap = {
-    'Faculties': 'faculties',
     'Rooms': 'rooms',
     'Batches': 'batches',
-    'Subjects': 'subjects',
 };
 
 const iconMap = {
@@ -45,12 +46,47 @@ export function GlobalSearch({ onResultClick }: GlobalSearchProps) {
         setIsLoading(true);
 
         const allResults: SearchResult[] = [];
+        const lowerCaseQuery = query.toLowerCase();
 
+        // Fetch faculties and subjects for cross-referencing
+        const facultiesSnapshot = await getDocs(collection(db, "faculties"));
+        const allFaculties = facultiesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Faculty));
+
+        const subjectsSnapshot = await getDocs(collection(db, "subjects"));
+        const allSubjects = subjectsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Subject));
+
+        // Search Faculties
+        allFaculties.forEach(faculty => {
+            if (faculty.name.toLowerCase().includes(lowerCaseQuery)) {
+                allResults.push({
+                    ...faculty,
+                    type: 'Faculties',
+                    subtitle: faculty.subjects.join(', '),
+                });
+            }
+        });
+
+        // Search Subjects
+        allSubjects.forEach(subject => {
+            if (subject.name.toLowerCase().includes(lowerCaseQuery)) {
+                const teachingFaculties = allFaculties
+                    .filter(f => f.subjects.includes(subject.name))
+                    .map(f => f.name);
+                
+                allResults.push({
+                    ...subject,
+                    type: 'Subjects',
+                    subtitle: teachingFaculties.length > 0 ? `Taught by: ${teachingFaculties.join(', ')}` : 'No assigned faculty',
+                });
+            }
+        });
+
+        // Search Rooms and Batches
         for (const [type, collectionName] of Object.entries(collectionMap)) {
             const querySnapshot = await getDocs(collection(db, collectionName));
             querySnapshot.forEach((doc) => {
                 const data = doc.data();
-                if (data.name && data.name.toLowerCase().includes(query.toLowerCase())) {
+                if (data.name && data.name.toLowerCase().includes(lowerCaseQuery)) {
                     allResults.push({
                         id: doc.id,
                         ...data,
@@ -120,9 +156,15 @@ export function GlobalSearch({ onResultClick }: GlobalSearchProps) {
                                             key={item.id}
                                             onSelect={() => handleSelectResult(item)}
                                             value={item.name}
+                                            className="flex flex-col items-start"
                                         >
-                                            {iconMap[item.type as keyof typeof iconMap]}
-                                            <span>{item.name}</span>
+                                            <div className="flex items-center">
+                                                {iconMap[item.type as keyof typeof iconMap]}
+                                                <span>{item.name}</span>
+                                            </div>
+                                            {item.subtitle && (
+                                                <span className="text-xs text-muted-foreground ml-6 truncate">{item.subtitle}</span>
+                                            )}
                                         </CommandItem>
                                     ))}
                                 </CommandGroup>
