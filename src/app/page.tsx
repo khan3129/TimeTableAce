@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Bell, Book, Building, Calendar, Database, Home, Users } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Bell, Book, Building, Calendar, Database, Home, Users, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DashboardStats } from "@/components/dashboard-stats";
 import { TimetableDisplay } from "@/components/timetable-display";
@@ -340,10 +339,10 @@ export default function DashboardPage() {
                 <Bell className="h-5 w-5" />
                 <span className="sr-only">Notifications</span>
               </Button>
-              <Avatar className="h-9 w-9">
-                <AvatarImage src="https://i.pravatar.cc/150?u=a042581f4e29026704d" alt="@shadcn" />
-                <AvatarFallback>U</AvatarFallback>
-              </Avatar>
+              <Button variant="ghost" size="icon" className="rounded-full">
+                <LogOut className="h-5 w-5" />
+                <span className="sr-only">Logout</span>
+              </Button>
             </div>
           </header>
 
