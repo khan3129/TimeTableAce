@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Bell, Book, Building, Calendar, Home, Users } from "lucide-react";
+import { Bell, Book, Building, Calendar, Database, Home, Users } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DashboardStats } from "@/components/dashboard-stats";
@@ -15,7 +15,7 @@ import { FacultiesManager } from "@/components/faculties-manager";
 import { RoomsManager } from "@/components/rooms-manager";
 import { BatchesManager } from "@/components/batches-manager";
 import { SubjectsManager } from "@/components/subjects-manager";
-import { collection, onSnapshot, doc, setDoc } from "firebase/firestore";
+import { collection, onSnapshot, doc, setDoc, writeBatch, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { GlobalSearch } from "@/components/global-search";
@@ -47,6 +47,7 @@ export default function DashboardPage() {
 
   // State to handle highlighted item from search
   const [highlightedItemId, setHighlightedItemId] = useState<string | null>(null);
+  const [isSeeding, setIsSeeding] = useState(false);
 
   useEffect(() => {
     const unsubFaculties = onSnapshot(collection(db, "faculties"), (snapshot) => {
@@ -76,6 +77,89 @@ export default function DashboardPage() {
       unsubSubjects();
     };
   }, []);
+
+  const seedDatabase = async () => {
+    setIsSeeding(true);
+    try {
+      const collectionsToCheck = ["faculties", "subjects", "rooms", "batches"];
+      let isDataPresent = false;
+      for (const col of collectionsToCheck) {
+        const snapshot = await getDocs(collection(db, col));
+        if (!snapshot.empty) {
+          isDataPresent = true;
+          break;
+        }
+      }
+
+      if (isDataPresent) {
+        toast({
+          title: "Database Already Seeded",
+          description: "Your database already contains data. Seeding was skipped.",
+          variant: "default",
+        });
+        setIsSeeding(false);
+        return;
+      }
+
+      const batch = writeBatch(db);
+
+      const facultiesData = [
+        { name: "Khan", email: "khan@example.com", subjects: ["Math", "Physics"] },
+        { name: "Gautham", email: "gautham@example.com", subjects: ["Science", "Biology"] },
+        { name: "Maha", email: "maha@example.com", subjects: ["History"] },
+        { name: "Selva", email: "selva@example.com", subjects: ["English"] },
+        { name: "Bavani", email: "bavani@example.com", subjects: ["Chemistry"] },
+        { name: "Ganesh", email: "ganesh@example.com", subjects: ["Computer Science"] },
+        { name: "Reshma", email: "reshma@example.com", subjects: ["Physics", "Science"] },
+        { name: "Iqbal", email: "iqbal@example.com", subjects: ["Math"] },
+      ];
+      facultiesData.forEach(data => batch.set(doc(collection(db, "faculties")), data));
+
+      const subjectsData = [
+        { name: "Math", code: "MAT101", credits: 3 },
+        { name: "Science", code: "SCI101", credits: 3 },
+        { name: "History", code: "HIS101", credits: 3 },
+        { name: "English", code: "ENG101", credits: 3 },
+        { name: "Physics", code: "PHY101", credits: 4 },
+        { name: "Chemistry", code: "CHE101", credits: 4 },
+        { name: "Biology", code: "BIO101", credits: 4 },
+        { name: "Computer Science", code: "CS101", credits: 4 },
+      ];
+      subjectsData.forEach(data => batch.set(doc(collection(db, "subjects")), data));
+
+      const roomsData = [
+        { name: "Room 101", capacity: 40, type: "Lecture Hall" },
+        { name: "Room 102", capacity: 50, type: "Lecture Hall" },
+        { name: "Lab 1", capacity: 30, type: "Lab" },
+        { name: "Lab 2", capacity: 30, type: "Lab" },
+      ];
+      roomsData.forEach(data => batch.set(doc(collection(db, "rooms")), data));
+
+      const batchesData = [
+        { name: "Batch A", strength: 40 },
+        { name: "Batch B", strength: 50 },
+        { name: "Batch C", strength: 45 },
+      ];
+      batchesData.forEach(data => batch.set(doc(collection(db, "batches")), data));
+
+      await batch.commit();
+
+      toast({
+        title: "Database Seeded!",
+        description: "Your database has been populated with initial data.",
+      });
+    } catch (error) {
+      console.error("Error seeding database: ", error);
+      toast({
+        title: "Error",
+        description: "Could not seed the database.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSeeding(false);
+    }
+  };
+
 
   const saveTimetable = async (grid: TimetableGrid, days: number, periods: number) => {
     try {
@@ -179,7 +263,15 @@ export default function DashboardPage() {
   const renderContent = () => {
     switch (activeNav) {
       case "Dashboard":
-        return <DashboardStats />;
+        return (
+          <div className="space-y-6">
+            <DashboardStats />
+            <Button onClick={seedDatabase} disabled={isSeeding}>
+              <Database className="mr-2 h-4 w-4" />
+              {isSeeding ? "Seeding..." : "Seed Database with Test Data"}
+            </Button>
+          </div>
+        );
       case "Timetable":
         return renderTimetableContent();
       case "Faculties":
