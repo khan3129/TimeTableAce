@@ -10,14 +10,15 @@ import { TimetableDisplay } from "@/components/timetable-display";
 import { TimetableForm, type TimetableConstraints } from "@/components/timetable-form";
 import { StatusDisplay } from "@/components/status-display";
 import { ConflictResolver } from "@/components/conflict-resolver";
-import type { GenerationResult, TimetableInput, Faculty, Room, Batch, Subject } from "@/lib/types";
+import type { GenerationResult, TimetableInput, Faculty, Room, Batch, Subject, TimetableGrid } from "@/lib/types";
 import { generateTimetable } from "@/lib/solver";
 import { FacultiesManager } from "@/components/faculties-manager";
 import { RoomsManager } from "@/components/rooms-manager";
 import { BatchesManager } from "@/components/batches-manager";
 import { SubjectsManager } from "@/components/subjects-manager";
-import { collection, onSnapshot } from "firebase/firestore";
+import { collection, onSnapshot, doc, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { useToast } from "@/hooks/use-toast";
 
 type NavItem = "Dashboard" | "Faculties" | "Rooms" | "Batches" | "Subjects" | "Timetable";
 type TimetableState = "form" | "generating" | "success" | "conflict" | "error";
@@ -36,6 +37,7 @@ export default function DashboardPage() {
   const [timetableState, setTimetableState] = useState<TimetableState>("form");
   const [generationResult, setGenerationResult] = useState<GenerationResult | null>(null);
   const [progress, setProgress] = useState(0);
+  const { toast } = useToast();
 
   const [faculties, setFaculties] = useState<string[]>([]);
   const [rooms, setRooms] = useState<string[]>([]);
@@ -72,6 +74,30 @@ export default function DashboardPage() {
     };
   }, []);
 
+  const saveTimetable = async (grid: TimetableGrid, days: number, periods: number) => {
+    try {
+      const flatSchedule = grid.flat(2).filter(Boolean); // Flatten and remove nulls
+      await setDoc(doc(db, "timetables", "latest"), {
+        schedule: flatSchedule,
+        createdAt: new Date(),
+        daysPerWeek: days,
+        periodsPerDay: periods,
+      });
+      toast({
+        title: "Timetable Saved",
+        description: "The latest timetable has been saved successfully.",
+      })
+    } catch (error) {
+      console.error("Error saving timetable:", error);
+       toast({
+        title: "Error",
+        description: "Could not save the timetable.",
+        variant: "destructive",
+      })
+    }
+  };
+
+
   const handleGenerate = async (constraints: TimetableConstraints) => {
     setTimetableState("generating");
     setProgress(0);
@@ -90,6 +116,7 @@ export default function DashboardPage() {
     switch (result.status) {
       case "success":
         setTimetableState("success");
+        await saveTimetable(result.timetable, result.daysPerWeek, result.periodsPerDay);
         break;
       case "conflict":
         setTimetableState("conflict");

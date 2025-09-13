@@ -1,31 +1,21 @@
 "use client"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Users, Building, Book, Percent } from "lucide-react"
+import { Users, Building, Book } from "lucide-react"
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts"
 import { useFirestoreCount } from "@/hooks/use-firestore-count"
+import { useFacultyWorkload, type FacultyWorkloadData } from "@/hooks/use-faculty-workload"
+import { useRoomUtilization, type RoomUtilizationData } from "@/hooks/use-room-utilization"
 import { Skeleton } from "./ui/skeleton"
-
-const facultyData = [
-  { name: 'Prof. Smith', workload: 80 },
-  { name: 'Prof. Jones', workload: 60 },
-  { name: 'Prof. Lee', workload: 90 },
-  { name: 'Prof. Doe', workload: 40 },
-  { name: 'Prof. Day', workload: 75 },
-]
-
-const roomData = [
-  { name: 'Room 101', usage: 95 },
-  { name: 'Room 102', usage: 70 },
-  { name: 'Lab A', usage: 85 },
-  { name: 'Auditorium', usage: 50 },
-]
 
 export function DashboardStats() {
   const facultiesCount = useFirestoreCount('faculties');
   const roomsCount = useFirestoreCount('rooms');
   const subjectsCount = useFirestoreCount('subjects');
   const batchesCount = useFirestoreCount('batches');
+
+  const { workloadData, isLoading: isLoadingWorkload } = useFacultyWorkload();
+  const { utilizationData, isLoading: isLoadingUtilization } = useRoomUtilization();
 
   return (
     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
@@ -34,8 +24,20 @@ export function DashboardStats() {
       <StatCard title="Total Subjects" value={subjectsCount} icon={Book} />
       <StatCard title="Total Batches" value={batchesCount} icon={Users} />
       
-      <ChartCard title="Faculty Workload" data={facultyData} dataKey="workload" />
-      <ChartCard title="Room Utilization" data={roomData} dataKey="usage" />
+      <ChartCard 
+        title="Faculty Workload (Classes/Week)" 
+        data={workloadData} 
+        dataKey="workload" 
+        isLoading={isLoadingWorkload}
+        yAxisFormatter={(value) => `${value}`}
+      />
+      <ChartCard 
+        title="Room Utilization" 
+        data={utilizationData} 
+        dataKey="usage"
+        isLoading={isLoadingUtilization}
+        yAxisFormatter={(value) => `${value}%`}
+      />
     </div>
   )
 }
@@ -58,28 +60,46 @@ function StatCard({ title, value, icon: Icon }: { title: string; value: number |
   )
 }
 
-function ChartCard({ title, data, dataKey }: { title: string; data: any[]; dataKey: string }) {
+interface ChartCardProps {
+    title: string;
+    data: FacultyWorkloadData[] | RoomUtilizationData[] | null;
+    dataKey: string;
+    isLoading: boolean;
+    yAxisFormatter: (value: any) => string;
+}
+
+function ChartCard({ title, data, dataKey, isLoading, yAxisFormatter }: ChartCardProps) {
     return (
         <Card className="bg-card/50 backdrop-blur-sm border-border/50 shadow-lg transition-all hover:shadow-primary/20 lg:col-span-2">
             <CardHeader>
                 <CardTitle>{title}</CardTitle>
             </CardHeader>
             <CardContent>
-                <ResponsiveContainer width="100%" height={300}>
-                    <BarChart data={data}>
-                        <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-                        <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `${value}%`} />
-                        <Tooltip
-                            contentStyle={{
-                                backgroundColor: "hsl(var(--background))",
-                                border: "1px solid hsl(var(--border))",
-                                color: "hsl(var(--foreground))"
-                            }}
-                            cursor={{ fill: "hsl(var(--primary) / 0.1)" }}
-                        />
-                        <Bar dataKey={dataKey} fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                </ResponsiveContainer>
+                {isLoading ? (
+                  <div className="w-full h-[300px] flex items-center justify-center">
+                    <Skeleton className="w-full h-full" />
+                  </div>
+                ) : !data || data.length === 0 ? (
+                    <div className="w-full h-[300px] flex items-center justify-center text-muted-foreground">
+                        No data available to display.
+                    </div>
+                ) : (
+                  <ResponsiveContainer width="100%" height={300}>
+                      <BarChart data={data}>
+                          <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
+                          <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} tickFormatter={yAxisFormatter} />
+                          <Tooltip
+                              contentStyle={{
+                                  backgroundColor: "hsl(var(--background))",
+                                  border: "1px solid hsl(var(--border))",
+                                  color: "hsl(var(--foreground))"
+                              }}
+                              cursor={{ fill: "hsl(var(--primary) / 0.1)" }}
+                          />
+                          <Bar dataKey={dataKey} fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                  </ResponsiveContainer>
+                )}
             </CardContent>
         </Card>
     )
