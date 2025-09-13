@@ -4,7 +4,7 @@ import type { TimetableInput, GenerationResult, BatchedTimetable, TimetableSlot 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 async function validateResources(input: TimetableInput): Promise<{ isValid: boolean; message?: string }> {
-  const { subjects, batches, rooms, faculties } = input;
+  const { subjects, batches, rooms, faculties, daysPerWeek, periodsPerDay } = input;
 
   if (!subjects.length || !batches.length || !rooms.length || !faculties.length) {
     return { 
@@ -13,16 +13,18 @@ async function validateResources(input: TimetableInput): Promise<{ isValid: bool
     };
   }
   
-  const totalClassesNeeded = subjects.length * batches.length;
-  const totalSlotsAvailable = rooms.length * input.periodsPerDay * input.daysPerWeek;
+  // The total number of class slots to fill across all batches
+  const totalSlotsToFill = batches.length * daysPerWeek * periodsPerDay;
+  // The total capacity of rooms to host classes simultaneously
+  const totalRoomCapacity = rooms.length * daysPerWeek * periodsPerDay;
 
-  if (totalClassesNeeded > totalSlotsAvailable) {
-    return {
-      isValid: false,
-      message: `Not enough rooms or time slots. You need to schedule ${totalClassesNeeded} classes, but there are only ${totalSlotsAvailable} available slots in total across all rooms. Please reduce subjects/batches or add more rooms.`,
-    };
+  if (totalSlotsToFill > totalRoomCapacity) {
+      return {
+          isValid: false,
+          message: `Not enough rooms to schedule all classes. You need to fill ${totalSlotsToFill} slots across all batches, but there are only ${totalRoomCapacity} available room slots. Please add more rooms.`
+      }
   }
-  
+
   return { isValid: true };
 }
 
@@ -43,70 +45,88 @@ export async function generateTimetable(
 
   const { rooms, periodsPerDay, daysPerWeek, subjects, faculties, batches } = input;
 
+  // Initialize an empty timetable for each batch
   const batchedTimetable: BatchedTimetable = {};
   batches.forEach(batch => {
-      batchedTimetable[batch] = Array.from({ length: daysPerWeek }, () =>
+    batchedTimetable[batch] = Array.from({ length: daysPerWeek }, () =>
       Array.from({ length: periodsPerDay }, () => null)
     );
   });
 
+  // Create a list of all classes that need to be scheduled for each batch to fill the timetable
   const classesToSchedule: Omit<TimetableSlot, 'room'>[] = [];
   batches.forEach(batch => {
-    subjects.forEach(subject => {
-      const assignedFaculty = faculties[Math.floor(Math.random() * faculties.length)];
-      classesToSchedule.push({ subject, batch, faculty: assignedFaculty });
-    });
+    const requiredClasses = daysPerWeek * periodsPerDay;
+    for (let i = 0; i < requiredClasses; i++) {
+        const subject = subjects[i % subjects.length]; // Repeat subjects if needed
+        // A simple faculty assignment logic. Could be improved for subject affinity.
+        const assignedFaculty = faculties[Math.floor(Math.random() * faculties.length)];
+        classesToSchedule.push({ subject, batch, faculty: assignedFaculty });
+    }
   });
 
+  // Shuffle for randomness
   classesToSchedule.sort(() => Math.random() - 0.5);
 
+  // Sets to track resource usage in each specific time slot to prevent clashes
   const facultySchedule = new Set<string>(); // "day-period-faculty"
   const roomSchedule = new Set<string>(); // "day-period-room"
   const batchSchedule = new Set<string>(); // "day-period-batch"
 
   let scheduledClassCount = 0;
   const totalClasses = classesToSchedule.length;
+  let unschedulableClasses: Omit<TimetableSlot, 'room'>[] = [];
 
   for (const classInfo of classesToSchedule) {
     let placed = false;
+    // Find an empty slot in this batch's timetable first
     for (let day = 0; day < daysPerWeek; day++) {
-      for (let period = 0; period < periodsPerDay; period++) {
-        const batchKey = `${day}-${period}-${classInfo.batch}`;
-        if (batchSchedule.has(batchKey)) continue;
+        for (let period = 0; period < periodsPerDay; period++) {
+            if (batchedTimetable[classInfo.batch][day][period] === null) {
+                // Now check for faculty and room clashes at this time
+                const facultyKey = `${day}-${period}-${classInfo.faculty}`;
+                const batchKey = `${day}-${period}-${classInfo.batch}`;
 
-        const facultyKey = `${day}-${period}-${classInfo.faculty}`;
-        if (facultySchedule.has(facultyKey)) continue;
+                if (facultySchedule.has(facultyKey) || batchSchedule.has(batchKey)) {
+                    continue; // Conflict for this batch or faculty, try next slot
+                }
+                
+                // Find an available room
+                for (const room of rooms) {
+                    const roomKey = `${day}-${period}-${room}`;
+                    if (!roomSchedule.has(roomKey)) {
+                        const slot: TimetableSlot = { ...classInfo, room };
+                        batchedTimetable[classInfo.batch][day][period] = slot;
 
-        for (const room of rooms) {
-          const roomKey = `${day}-${period}-${room}`;
-          if (!roomSchedule.has(roomKey)) {
-            const slot: TimetableSlot = { ...classInfo, room };
-            batchedTimetable[classInfo.batch][day][period] = slot;
-
-            batchSchedule.add(batchKey);
-            facultySchedule.add(facultyKey);
-            roomSchedule.add(roomKey);
-            
-            placed = true;
-            break; 
-          }
+                        // Book the resources for this slot
+                        batchSchedule.add(batchKey);
+                        facultySchedule.add(facultyKey);
+                        roomSchedule.add(roomKey);
+                        
+                        placed = true;
+                        break; // Room found and class placed
+                    }
+                }
+            }
+            if (placed) break;
         }
         if (placed) break;
-      }
-      if (placed) break;
     }
+
      if (placed) {
         scheduledClassCount++;
         onProgress(15 + Math.floor((scheduledClassCount / totalClasses) * 80));
-        await sleep(20);
+        await sleep(5);
+     } else {
+        unschedulableClasses.push(classInfo);
      }
   }
-
+  
   if (scheduledClassCount < totalClasses) {
       onProgress(100);
       return {
           status: 'conflict',
-          conflicts: `Could not schedule all classes due to resource conflicts. ${totalClasses - scheduledClassCount} out of ${totalClasses} classes could not be placed. Try adding more rooms or adjusting constraints.`,
+          conflicts: `Could not schedule all classes to create a full timetable due to resource conflicts. ${totalClasses - scheduledClassCount} classes could not be placed. Consider adding more rooms or faculties.`,
       };
   }
 
