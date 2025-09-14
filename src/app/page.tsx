@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Bell, Book, Building, Calendar, Database, Users, UserCheck, LogOut } from "lucide-react";
+import { Bell, Book, Building, Calendar, Database, Users, LogOut, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DashboardStats } from "@/components/dashboard-stats";
 import { TimetableDisplay } from "@/components/timetable-display";
@@ -23,6 +23,8 @@ import { FacultyDetailDialog } from "@/components/faculty-detail-dialog";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 type NavItem = "Dashboard" | "Faculties" | "Rooms" | "Batches" | "Subjects" | "Timetable";
 type TimetableState = "form" | "generating" | "success" | "conflict" | "error";
@@ -57,7 +59,7 @@ export default function DashboardPage() {
   const [isFacultyDetailOpen, setIsFacultyDetailOpen] = useState(false);
 
   const router = useRouter();
-  const { user, userRole, loading } = useAuth();
+  const { user, userRole, loading, userProfile } = useAuth();
 
    useEffect(() => {
     if (!loading) {
@@ -388,24 +390,30 @@ export default function DashboardPage() {
                 <Bell className="h-5 w-5" />
                 <span className="sr-only">Notifications</span>
               </Button>
-               <Button 
-                variant="outline" 
-                className="rounded-full" 
-                onClick={() => router.push('/faculty-dashboard')}
-                aria-label="Faculty Dashboard"
-              >
-                <UserCheck className="h-5 w-5 mr-2" />
-                Faculty View
-              </Button>
-              <Button 
-                variant="ghost" 
-                size="icon"
-                className="rounded-full" 
-                onClick={handleLogout}
-                aria-label="Logout"
-              >
-                <LogOut className="h-5 w-5" />
-              </Button>
+               <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="rounded-full">
+                    <Avatar className="h-8 w-8">
+                      <AvatarFallback>
+                        {userProfile?.name ? userProfile.name.charAt(0).toUpperCase() : <User />}
+                      </AvatarFallback>
+                    </Avatar>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>My Account</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="flex flex-col items-start">
+                    <p className="font-medium">{userProfile?.name}</p>
+                    <p className="text-xs text-muted-foreground">{userProfile?.email}</p>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={handleLogout}>
+                    <LogOut className="mr-2 h-4 w-4" />
+                    <span>Log out</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </header>
 

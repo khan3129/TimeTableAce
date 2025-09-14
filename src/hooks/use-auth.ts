@@ -10,6 +10,7 @@ import { useToast } from './use-toast';
 
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
@@ -20,6 +21,7 @@ export function useAuth() {
       if (!authUser) {
         // If user logs out, reset state and finish loading
         setUserRole(null);
+        setUserProfile(null);
         setLoading(false);
       }
     });
@@ -39,9 +41,11 @@ export function useAuth() {
         (docSnap) => {
           if (docSnap.exists()) {
             const userData = docSnap.data() as UserProfile;
+            setUserProfile(userData);
             setUserRole(userData.role);
           } else {
             setUserRole(null);
+            setUserProfile(null);
           }
           setLoading(false); // Finish loading ONLY after getting the role
         }, 
@@ -56,12 +60,17 @@ export function useAuth() {
             auth.signOut();
           }
           setUserRole(null);
+          setUserProfile(null);
           setLoading(false);
         }
       );
       return () => unsubscribeFirestore();
+    } else if (!loading) {
+      // Handles the case where onAuthStateChanged initially returns null but hasn't finished.
+      // Now we can be sure auth is done, and there's no user.
+      setLoading(false);
     }
   }, [user, loading, toast]);
 
-  return { user, userRole, loading };
+  return { user, userRole, loading, userProfile };
 }
