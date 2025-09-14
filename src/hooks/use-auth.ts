@@ -14,10 +14,9 @@ export function useAuth() {
 
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, (authUser) => {
-      if (authUser) {
-        setUser(authUser);
-      } else {
-        setUser(null);
+      setUser(authUser);
+      if (!authUser) {
+        // If user is logged out, stop loading.
         setUserRole(null);
         setLoading(false);
       }
@@ -28,14 +27,17 @@ export function useAuth() {
 
   useEffect(() => {
     if (user) {
+      // If we have a user object, start listening to their role document.
       const userDocRef = doc(db, 'users', user.uid);
       const unsubscribeFirestore = onSnapshot(userDocRef, (docSnap) => {
         if (docSnap.exists()) {
           const userData = docSnap.data() as UserProfile;
           setUserRole(userData.role);
         } else {
+          // User doc doesn't exist, maybe it's being created.
           setUserRole(null);
         }
+        // We are done loading only after we've checked for the role.
         setLoading(false);
       }, (error) => {
         console.error("Error fetching user role:", error);
@@ -45,8 +47,8 @@ export function useAuth() {
       
       return () => unsubscribeFirestore();
     } else {
-      // If there's no user, we are not loading.
-      setLoading(false);
+      // If there's no user, we might still be in the initial auth check.
+      // The onAuthStateChanged listener above will set loading to false if authUser is null.
     }
   }, [user]);
 
