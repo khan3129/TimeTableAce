@@ -1,7 +1,8 @@
+
 import { useState, useEffect } from 'react';
 import { collection, onSnapshot, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Room, TimetableSlot } from '@/lib/types';
+import type { Room, TimetableSlot, BatchedTimetable } from '@/lib/types';
 
 export interface RoomUtilizationData {
   name: string;
@@ -26,7 +27,7 @@ export function useRoomUtilization() {
         }
 
         const timetableData = timetableSnapshot.data();
-        const schedule = (timetableData?.schedule as TimetableSlot[]) || [];
+        const timetable = (timetableData?.timetable as BatchedTimetable) || {};
         const daysPerWeek = timetableData?.daysPerWeek || 5;
         const periodsPerDay = timetableData?.periodsPerDay || 6;
         const totalSlotsPerRoom = daysPerWeek * periodsPerDay;
@@ -40,11 +41,16 @@ export function useRoomUtilization() {
         const utilizationMap = new Map<string, number>();
         rooms.forEach(r => utilizationMap.set(r.name, 0));
         
-        schedule.forEach(slot => {
-            if (slot.room) {
-                utilizationMap.set(slot.room, (utilizationMap.get(slot.room) || 0) + 1);
-            }
-        });
+        for (const batchName in timetable) {
+            const grid = timetable[batchName];
+            grid.forEach(day => {
+                day.forEach(slot => {
+                    if (slot && slot.room) {
+                        utilizationMap.set(slot.room, (utilizationMap.get(slot.room) || 0) + 1);
+                    }
+                })
+            })
+        }
         
         const data = Array.from(utilizationMap.entries()).map(([name, usedSlots]) => ({
             name,
@@ -70,3 +76,5 @@ export function useRoomUtilization() {
 
   return { utilizationData, isLoading };
 }
+
+    

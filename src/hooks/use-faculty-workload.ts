@@ -1,7 +1,8 @@
+
 import { useState, useEffect } from 'react';
 import { collection, onSnapshot, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Faculty, TimetableSlot } from '@/lib/types';
+import type { Faculty, TimetableSlot, BatchedTimetable } from '@/lib/types';
 
 export interface FacultyWorkloadData {
   name: string;
@@ -25,16 +26,22 @@ export function useFacultyWorkload() {
           return;
         }
 
-        const schedule = timetableSnapshot.data()?.schedule as TimetableSlot[] || [];
+        const timetable = timetableSnapshot.data()?.timetable as BatchedTimetable || {};
         
         const workloadMap = new Map<string, number>();
         faculties.forEach(f => workloadMap.set(f.name, 0));
 
-        schedule.forEach(slot => {
-          if (slot.faculty) {
-            workloadMap.set(slot.faculty, (workloadMap.get(slot.faculty) || 0) + 1);
-          }
-        });
+        // Iterate through each batch's timetable
+        for (const batchName in timetable) {
+          const grid = timetable[batchName];
+          grid.forEach(day => {
+            day.forEach(slot => {
+              if (slot && slot.faculty) {
+                workloadMap.set(slot.faculty, (workloadMap.get(slot.faculty) || 0) + 1);
+              }
+            });
+          });
+        }
         
         const data = Array.from(workloadMap.entries()).map(([name, workload]) => ({
             name: name.split(' ').slice(0, 2).join(' '), // Shorten name for chart
@@ -59,3 +66,5 @@ export function useFacultyWorkload() {
 
   return { workloadData, isLoading };
 }
+
+    

@@ -9,7 +9,7 @@ import { TimetableDisplay } from "@/components/timetable-display";
 import { TimetableForm, type TimetableConstraints } from "@/components/timetable-form";
 import { StatusDisplay } from "@/components/status-display";
 import { ConflictResolver } from "@/components/conflict-resolver";
-import type { GenerationResult, TimetableInput, Faculty, Room, Batch, Subject, BatchedTimetable } from "@/lib/types";
+import type { GenerationResult, TimetableInput, Faculty, Room, Batch, Subject, BatchedTimetable, TimetableSlot } from "@/lib/types";
 import { generateTimetable } from "@/lib/solver";
 import { FacultiesManager } from "@/components/faculties-manager";
 import { RoomsManager } from "@/components/rooms-manager";
@@ -349,8 +349,6 @@ export default function DashboardPage() {
         return <BatchesManager highlightedId={highlightedItemId} />;
       case "Subjects":
         return <SubjectsManager highlightedId={highlightedItemId} />;
-      case "Faculty Dashboard":
-        return null;
       default:
         return (
           <div className="flex items-center justify-center h-full">
@@ -380,13 +378,10 @@ export default function DashboardPage() {
             </div>
             <nav className="flex flex-col items-center gap-2">
               {(Object.keys(navIcons) as NavItem[]).map((item) => {
+                if (item === "Faculty Dashboard") return null;
                 const Icon = navIcons[item];
                 const handleNavClick = () => {
-                  if (item === "Faculty Dashboard") {
-                    router.push("/faculty-dashboard");
-                  } else {
                     setActiveNav(item);
-                  }
                 };
                 return (
                   <Button
@@ -415,6 +410,15 @@ export default function DashboardPage() {
                 <Bell className="h-5 w-5" />
                 <span className="sr-only">Notifications</span>
               </Button>
+               <Button 
+                variant="ghost" 
+                size="icon" 
+                className="rounded-full" 
+                onClick={() => router.push('/faculty-dashboard')}
+                aria-label="Faculty Dashboard"
+              >
+                <UserCheck className="h-5 w-5" />
+              </Button>
               <Button variant="ghost" size="icon" className="rounded-full" onClick={handleLogout}>
                 <LogOut className="h-5 w-5" />
                 <span className="sr-only">Logout</span>
@@ -440,3 +444,5 @@ export default function DashboardPage() {
     </>
   );
 }
+
+    

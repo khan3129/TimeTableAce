@@ -1,7 +1,8 @@
+
 "use client"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Users, Building, Book } from "lucide-react"
+import { Users, Building, Book, User } from "lucide-react"
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts"
 import { useFirestoreCount } from "@/hooks/use-firestore-count"
 import { useFacultyWorkload, type FacultyWorkloadData } from "@/hooks/use-faculty-workload"
@@ -22,7 +23,7 @@ export function DashboardStats() {
       <StatCard title="Total Faculties" value={facultiesCount} icon={Users} />
       <StatCard title="Total Rooms" value={roomsCount} icon={Building} />
       <StatCard title="Total Subjects" value={subjectsCount} icon={Book} />
-      <StatCard title="Total Batches" value={batchesCount} icon={Users} />
+      <StatCard title="Total Batches" value={batchesCount} icon={User} />
       
       <ChartCard 
         title="Faculty Workload (Classes/Week)" 
@@ -81,7 +82,7 @@ function ChartCard({ title, data, dataKey, isLoading, yAxisFormatter }: ChartCar
                   </div>
                 ) : !data || data.length === 0 ? (
                     <div className="w-full h-[300px] flex items-center justify-center text-muted-foreground">
-                        No data available to display.
+                        Generate a timetable to see workload data.
                     </div>
                 ) : (
                   <ResponsiveContainer width="100%" height={300}>
@@ -104,3 +105,5 @@ function ChartCard({ title, data, dataKey, isLoading, yAxisFormatter }: ChartCar
         </Card>
     )
 }
+
+    
