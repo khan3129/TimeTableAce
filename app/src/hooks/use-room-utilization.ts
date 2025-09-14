@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import { collection, onSnapshot, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Room, TimetableSlot, FirestoreTimetable } from '@/lib/types';
+import type { Room, FirestoreTimetable } from '@/lib/types';
 
 export interface RoomUtilizationData {
   name: string;

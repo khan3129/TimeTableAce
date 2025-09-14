@@ -27,19 +27,20 @@ export interface TimetableSlot {
   period: number;
 }
 
-// Day -> Period -> Slot
+// Day -> Period -> Slot - This structure is created by the solver
 export type TimetableGrid = (TimetableSlot | null)[][]; 
 
-// BatchName -> TimetableGrid
+// BatchName -> TimetableGrid - This structure is created by the solver
 export type BatchedTimetable = Record<string, TimetableGrid>;
 
 // A Timetable from Firestore is structured as BatchName -> { day0: [...], day1: [...] }
+// This is the source of truth for all components reading from the DB.
 export type FirestoreTimetable = Record<string, Record<string, (TimetableSlot | null)[]>>;
 
 
 export interface TimetableResult {
   status: 'success';
-  timetable: BatchedTimetable;
+  timetable: BatchedTimetable; // The solver outputs this structure
   warnings: string[];
   periodsPerDay: number;
   daysPerWeek: number;
