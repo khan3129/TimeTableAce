@@ -43,6 +43,8 @@ export default function LoginPage() {
           router.push("/");
         }
       } else {
+        // This case handles users that exist in Auth but not in the users collection.
+        // It could be an error state or a partially completed registration.
         throw new Error("User role not found.");
       }
     } catch (error: any) {
