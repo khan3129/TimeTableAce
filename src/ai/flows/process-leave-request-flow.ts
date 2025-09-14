@@ -9,28 +9,12 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { initializeApp, getApps, App, applicationDefault } from 'firebase-admin/app';
-import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { Timestamp } from 'firebase-admin/firestore';
+import { db } from '@/lib/firebaseAdmin';
 import { z } from 'zod';
 import { findAndAssignSubstitute } from './find-and-assign-substitute-flow';
 import { ProcessLeaveRequestInputSchema, ProcessLeaveRequestOutputSchema, type LeaveRequest, type TimetableSlot } from '@/lib/types';
 import {cloneDeep} from 'lodash';
-
-// Robust Firebase Admin SDK initialization
-function getDb() {
-    if (getApps().length === 0) {
-        try {
-            initializeApp({
-                credential: applicationDefault(),
-                projectId: process.env.GCLOUD_PROJECT,
-            });
-        } catch (e: any) {
-            console.error("Firebase Admin SDK Initialization Error:", e.stack);
-            throw new Error('Could not initialize Firebase Admin SDK. Please check server logs for details.');
-        }
-    }
-    return getFirestore();
-}
 
 
 export async function processLeaveRequest(input: z.infer<typeof ProcessLeaveRequestInputSchema>): Promise<z.infer<typeof ProcessLeaveRequestOutputSchema>> {
@@ -44,14 +28,6 @@ const processLeaveRequestFlow = ai.defineFlow(
         outputSchema: ProcessLeaveRequestOutputSchema,
     },
     async ({ leaveRequestId, action }) => {
-        let db;
-        try {
-            db = getDb();
-        } catch (error: any) {
-            console.error("Failed to connect to Firestore:", error);
-            return { success: false, message: 'Authentication error: Could not connect to the database. Please run "gcloud auth application-default login" and restart the server.' };
-        }
-        
         const leaveRequestRef = db.collection("leave_requests").doc(leaveRequestId);
         
         try {
@@ -140,11 +116,6 @@ const processLeaveRequestFlow = ai.defineFlow(
 
         } catch (error: any) {
             console.error("Error processing leave request:", error);
-            
-            if (error.code === 'permission-denied' || (error.message && error.message.includes('permission-denied')) || (error.message && error.message.includes('Could not refresh access token'))) {
-                 return { success: false, message: 'Authentication error: Could not connect to the database. Please run "gcloud auth application-default login" in your terminal and restart the server.' };
-            }
-            
             const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
             return { success: false, message: `Transaction failed: ${errorMessage}` };
         }
