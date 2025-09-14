@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Bell, Book, Building, Calendar, Database, Users, LogOut, User } from "lucide-react";
+import { Bell, Book, Building, Calendar, Database, Users, LogOut, User, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DashboardStats } from "@/components/dashboard-stats";
 import { TimetableDisplay } from "@/components/timetable-display";
@@ -15,7 +15,8 @@ import { FacultiesManager } from "@/components/faculties-manager";
 import { RoomsManager } from "@/components/rooms-manager";
 import { BatchesManager } from "@/components/batches-manager";
 import { SubjectsManager } from "@/components/subjects-manager";
-import { collection, onSnapshot, doc, setDoc, writeBatch, getDocs } from "firebase/firestore";
+import { LeaveRequestManager } from "@/components/leave-request-manager";
+import { collection, onSnapshot, doc, setDoc, writeBatch, getDocs, query, where } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { GlobalSearch, type SearchResult } from "@/components/global-search";
@@ -26,7 +27,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
-type NavItem = "Dashboard" | "Faculties" | "Rooms" | "Batches" | "Subjects" | "Timetable";
+type NavItem = "Dashboard" | "Faculties" | "Rooms" | "Batches" | "Subjects" | "Timetable" | "Leave Requests";
 type TimetableState = "form" | "generating" | "success" | "conflict" | "error";
 
 const navIcons: Record<NavItem, React.ElementType> = {
@@ -36,6 +37,7 @@ const navIcons: Record<NavItem, React.ElementType> = {
   Batches: Users,
   Subjects: Book,
   Timetable: Calendar,
+  "Leave Requests": Send,
 };
 
 export default function DashboardPage() {
@@ -53,6 +55,7 @@ export default function DashboardPage() {
 
   const [highlightedItemId, setHighlightedItemId] = useState<string | null>(null);
   const [isSeeding, setIsSeeding] = useState(false);
+  const [pendingLeaveCount, setPendingLeaveCount] = useState(0);
 
   // State for faculty detail dialog
   const [selectedFaculty, setSelectedFaculty] = useState<Faculty | null>(null);
@@ -86,6 +89,11 @@ export default function DashboardPage() {
     const unsubSubjects = onSnapshot(collection(db, "subjects"), (snapshot) => {
       setSubjects(snapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as Subject)));
     });
+     // Listen for pending leave requests
+    const q = query(collection(db, "leave_requests"), where("status", "==", "pending"));
+    const unsubLeaveRequests = onSnapshot(q, (snapshot) => {
+      setPendingLeaveCount(snapshot.size);
+    });
 
     Promise.all([
       getDocs(collection(db, "faculties")),
@@ -99,6 +107,7 @@ export default function DashboardPage() {
       unsubRooms();
       unsubBatches();
       unsubSubjects();
+      unsubLeaveRequests();
     };
   }, []);
 
@@ -145,17 +154,17 @@ export default function DashboardPage() {
         { name: "Calculus", code: "MAT101", credits: 4 },
         { name: "Linear Algebra", code: "MAT201", credits: 3 },
         { name: "Quantum Physics", code: "PHY301", credits: 4 },
-        { name: "Classical Mechanics", code: "PHY101", credits: 4 },
+        { name: "Classical Mech.", code: "PHY101", credits: 4 },
         { name: "Data Structures", code: "CS201", credits: 4 },
         { name: "Algorithms", code: "CS301", credits: 4 },
-        { name: "Organic Chemistry", code: "CHE201", credits: 4 },
+        { name: "Organic Chem.", code: "CHE201", credits: 4 },
         { name: "Biochemistry", code: "CHE302", credits: 4 },
         { name: "Thermodynamics", code: "PHY202", credits: 3 },
         { name: "Electromagnetism", code: "PHY201", credits: 4 },
         { name: "Machine Learning", code: "CS401", credits: 3 },
-        { name: "Artificial Intelligence", code: "CS402", credits: 3 },
+        { name: "AI", code: "CS402", credits: 3 },
         { name: "Database Systems", code: "CS305", credits: 3 },
-        { name: "Operating Systems", code: "CS304", credits: 3 },
+        { name: "Operating Sys.", code: "CS304", credits: 3 },
       ];
       subjectsData.forEach(data => batch.set(doc(collection(db, "subjects")), data));
 
@@ -332,6 +341,8 @@ export default function DashboardPage() {
         return <BatchesManager highlightedId={highlightedItemId} />;
       case "Subjects":
         return <SubjectsManager highlightedId={highlightedItemId} />;
+      case "Leave Requests":
+        return <LeaveRequestManager />;
       default:
         return (
           <div className="flex items-center justify-center h-full">
@@ -368,11 +379,16 @@ export default function DashboardPage() {
                     key={item}
                     variant={activeNav === item ? "secondary" : "ghost"}
                     size="icon"
-                    className="rounded-lg transition-all duration-300 hover:scale-110"
+                    className="rounded-lg transition-all duration-300 hover:scale-110 relative"
                     onClick={handleNavClick}
                     aria-label={item}
                   >
                     <Icon className="h-5 w-5" />
+                    {item === "Leave Requests" && pendingLeaveCount > 0 && (
+                        <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-xs text-destructive-foreground">
+                            {pendingLeaveCount}
+                        </span>
+                    )}
                   </Button>
                 );
               })}

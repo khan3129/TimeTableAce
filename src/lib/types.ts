@@ -1,5 +1,6 @@
 
 import { z } from 'zod';
+import { Timestamp } from 'firebase/firestore';
 
 export interface UserProfile {
   uid: string;
@@ -81,6 +82,20 @@ export interface Subject {
   credits: number;
 }
 
+export interface LeaveRequest {
+    id: string;
+    facultyId: string;
+    facultyName: string;
+    subject: string;
+    batch: string;
+    day: number;
+    period: number;
+    requestedAt: Timestamp;
+    status: 'pending' | 'approved' | 'rejected';
+    substituteId?: string;
+    substituteName?: string;
+}
+
 // Schema and types for the findAndAssignSubstitute flow
 export const FindAndAssignSubstituteInputSchema = z.object({
   facultyId: z.string().describe("The ID of the faculty member requesting leave."),
@@ -88,12 +103,27 @@ export const FindAndAssignSubstituteInputSchema = z.object({
   subject: z.string().describe("The subject of the class that needs a substitute."),
   day: z.number().describe("The day index of the class (0 for Monday, etc.)."),
   period: z.number().describe("The period index of the class."),
+  batch: z.string().describe("The batch for which the substitute is needed."),
 });
 export type FindAndAssignSubstituteInput = z.infer<typeof FindAndAssignSubstituteInputSchema>;
 
 export const FindAndAssignSubstituteOutputSchema = z.object({
   success: z.boolean().describe("Whether the operation was successful."),
   message: z.string().describe("A message detailing the outcome."),
+  substituteId: z.string().optional().describe("The ID of the assigned substitute faculty."),
   substituteName: z.string().optional().describe("The name of the assigned substitute faculty."),
 });
 export type FindAndAssignSubstituteOutput = z.infer<typeof FindAndAssignSubstituteOutputSchema>;
+
+// Schema and types for the admin approval flow
+export const ProcessLeaveRequestInputSchema = z.object({
+    leaveRequestId: z.string(),
+    action: z.enum(['approve', 'reject']),
+});
+export type ProcessLeaveRequestInput = z.infer<typeof ProcessLeaveRequestInputSchema>;
+
+export const ProcessLeaveRequestOutputSchema = z.object({
+    success: z.boolean(),
+    message: z.string(),
+});
+export type ProcessLeaveRequestOutput = z.infer<typeof ProcessLeaveRequestOutputSchema>;

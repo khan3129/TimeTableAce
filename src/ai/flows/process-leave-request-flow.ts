@@ -1,0 +1,125 @@
+
+'use server';
+/**
+ * @fileOverview A flow for admins to process faculty leave requests.
+ *
+ * - processLeaveRequest - Handles approving or rejecting leave requests.
+ * - ProcessLeaveRequestInput - The input type for the flow.
+ * - ProcessLeaveRequestOutput - The return type for the flow.
+ */
+
+import { ai } from '@/ai/genkit';
+import { initializeApp, getApps, App, applicationDefault } from 'firebase-admin/app';
+import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { z } from 'zod';
+import { findAndAssignSubstitute } from './find-and-assign-substitute-flow';
+import { ProcessLeaveRequestInputSchema, ProcessLeaveRequestOutputSchema, type LeaveRequest, type TimetableSlot } from '@/lib/types';
+
+// Initialize Firebase Admin SDK
+let app: App;
+if (!getApps().length) {
+    app = initializeApp({
+        credential: applicationDefault(),
+        projectId: process.env.GCLOUD_PROJECT,
+    });
+} else {
+    app = getApps()[0];
+}
+const db = getFirestore(app);
+
+export async function processLeaveRequest(input: z.infer<typeof ProcessLeaveRequestInputSchema>): Promise<z.infer<typeof ProcessLeaveRequestOutputSchema>> {
+    return processLeaveRequestFlow(input);
+}
+
+const processLeaveRequestFlow = ai.defineFlow(
+    {
+        name: 'processLeaveRequestFlow',
+        inputSchema: ProcessLeaveRequestInputSchema,
+        outputSchema: ProcessLeaveRequestOutputSchema,
+    },
+    async ({ leaveRequestId, action }) => {
+        const leaveRequestRef = db.collection("leave_requests").doc(leaveRequestId);
+        
+        try {
+            const leaveRequestDoc = await leaveRequestRef.get();
+            if (!leaveRequestDoc.exists) {
+                return { success: false, message: "Leave request not found." };
+            }
+            const leaveRequest = leaveRequestDoc.data() as LeaveRequest;
+
+            if (action === 'reject') {
+                await leaveRequestRef.update({ status: 'rejected' });
+                // TODO: Optionally send a notification to the faculty
+                return { success: true, message: "Leave request rejected." };
+            }
+
+            // --- Approval Logic ---
+            if (action === 'approve') {
+                // 1. Find a substitute using the other flow
+                const substituteResult = await findAndAssignSubstitute({
+                    facultyId: leaveRequest.facultyId,
+                    facultyName: leaveRequest.facultyName,
+                    subject: leaveRequest.subject,
+                    day: leaveRequest.day,
+                    period: leaveRequest.period,
+                    batch: leaveRequest.batch,
+                });
+
+                if (!substituteResult.success || !substituteResult.substituteName || !substituteResult.substituteId) {
+                    return { success: false, message: substituteResult.message };
+                }
+
+                // 2. If substitute found, update timetable and leave request in a transaction
+                const timetableRef = db.collection("timetables").doc("latest");
+                
+                await db.runTransaction(async (transaction) => {
+                    const timetableDoc = await transaction.get(timetableRef);
+                    if (!timetableDoc.exists) {
+                        throw new Error("Latest timetable not found during transaction.");
+                    }
+                    
+                    const timetableData = timetableDoc.data()!;
+                    const timetable = timetableData.timetable as Record<string, Record<string, (TimetableSlot | null)[]>>;
+                    
+                    // Update the specific slot in the timetable data
+                    const dayKey = `day${leaveRequest.day}`;
+                    const slotToUpdate = timetable[leaveRequest.batch]?.[dayKey]?.[leaveRequest.period];
+                    
+                    if (!slotToUpdate || slotToUpdate.faculty !== leaveRequest.facultyName) {
+                         throw new Error(`Timetable slot for batch ${leaveRequest.batch} on Day ${leaveRequest.day + 1}, Period ${leaveRequest.period + 1} does not match the leave request.`);
+                    }
+                    
+                    slotToUpdate.faculty = substituteResult.substituteName;
+                    
+                    // Write the entire updated timetable object back
+                    transaction.update(timetableRef, { timetable });
+                    
+                    // Update the leave request status and substitute details
+                    transaction.update(leaveRequestRef, {
+                        status: 'approved',
+                        substituteId: substituteResult.substituteId,
+                        substituteName: substituteResult.substituteName,
+                    });
+                    
+                     // Create a notification for the substitute
+                    const substituteNotificationRef = db.collection("notifications").doc();
+                    transaction.set(substituteNotificationRef, {
+                        userId: substituteResult.substituteId,
+                        message: `You have been assigned as a substitute for ${leaveRequest.facultyName} for ${leaveRequest.subject} on Day ${leaveRequest.day + 1}, Period ${leaveRequest.period + 1}.`,
+                        createdAt: Timestamp.now(),
+                        read: false,
+                    });
+                });
+                
+                return { success: true, message: `Leave approved. ${substituteResult.substituteName} assigned.` };
+            }
+            
+            return { success: false, message: "Invalid action." };
+
+        } catch (error) {
+            console.error("Error processing leave request:", error);
+            const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
+            return { success: false, message: `Transaction failed: ${errorMessage}` };
+        }
+    }
+);

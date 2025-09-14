@@ -2,24 +2,38 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { collection, onSnapshot, doc, getDocs, query, where } from "firebase/firestore";
+import { collection, onSnapshot, doc, query, where, Timestamp, addDoc } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
 import { useRouter } from "next/navigation";
-import { Loader2, Calendar, Bell, Home, LogOut } from "lucide-react";
+import { Loader2, Calendar, Bell, Home, LogOut, CheckCircle2, XCircle, Hourglass } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { requestLeaveAndAssignSubstitute } from "@/lib/actions";
-import { type TimetableSlot, type Faculty } from "@/lib/types";
+import { type TimetableSlot, type Faculty, type LeaveRequest } from "@/lib/types";
 import { useAuth } from "@/hooks/use-auth";
+import { cn } from "@/lib/utils";
 
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+const StatusIcon = ({ status }: { status: LeaveRequest['status'] }) => {
+    switch (status) {
+        case 'approved':
+            return <CheckCircle2 className="h-5 w-5 text-green-500" />;
+        case 'rejected':
+            return <XCircle className="h-5 w-5 text-red-500" />;
+        case 'pending':
+            return <Hourglass className="h-5 w-5 text-yellow-500" />;
+        default:
+            return null;
+    }
+};
 
 export default function FacultyDashboardPage() {
   const [faculty, setFaculty] = useState<Faculty | null>(null);
   const [timetable, setTimetable] = useState<(TimetableSlot | null)[][]>([]);
+  const [leaveHistory, setLeaveHistory] = useState<LeaveRequest[]>([]);
   const [days, setDays] = useState(0);
   const [periods, setPeriods] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState<string | null>(null);
@@ -46,13 +60,23 @@ export default function FacultyDashboardPage() {
         if (docSnap.exists()) {
             setFaculty({ id: docSnap.id, ...docSnap.data() } as Faculty);
         } else {
-            // This might happen if a user is created but faculty profile isn't
             console.error("No faculty profile found for this user.");
             setFaculty(null);
         }
     });
     
-    return () => unsubFaculty();
+    // Fetch leave history for the logged-in faculty
+    const q = query(collection(db, "leave_requests"), where("facultyId", "==", user.uid));
+    const unsubLeaveHistory = onSnapshot(q, (snapshot) => {
+        const history = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as LeaveRequest));
+        history.sort((a, b) => (b.requestedAt as any).seconds - (a.requestedAt as any).seconds); // Sort by most recent
+        setLeaveHistory(history);
+    });
+
+    return () => {
+        unsubFaculty();
+        unsubLeaveHistory();
+    };
 
   }, [user]);
   
@@ -99,27 +123,26 @@ export default function FacultyDashboardPage() {
     const slotIdentifier = `${slot.day}-${slot.period}`;
     setIsSubmitting(slotIdentifier);
     try {
-        const result = await requestLeaveAndAssignSubstitute({
+        const newLeaveRequest: Omit<LeaveRequest, 'id'> = {
             facultyId: faculty.id,
             facultyName: faculty.name,
             subject: slot.subject,
+            batch: slot.batch,
             day: slot.day,
             period: slot.period,
-        });
+            requestedAt: Timestamp.now(),
+            status: 'pending',
+        };
+        
+        await addDoc(collection(db, "leave_requests"), newLeaveRequest);
 
-        if (result.success) {
-            toast({
-                title: "Substitute Assigned",
-                description: `${result.substituteName} will take your class.`,
-            });
-        } else {
-            toast({
-                title: "Leave Request Failed",
-                description: result.message,
-                variant: "destructive",
-            });
-        }
+        toast({
+            title: "Leave Request Submitted",
+            description: "Your request has been sent to the admin for approval.",
+        });
+        
     } catch (error) {
+        console.error("Error submitting leave request:", error);
         toast({
             title: "Error",
             description: "An unexpected error occurred. Please try again.",
@@ -177,11 +200,11 @@ export default function FacultyDashboardPage() {
                 </div>
             </header>
             
-            <main className="flex-1 overflow-auto p-6">
+            <main className="flex-1 overflow-auto p-6 space-y-6">
                 <Card>
                     <CardHeader>
                         <CardTitle>{faculty ? `${faculty.name}'s Weekly Timetable` : 'Loading Timetable...'}</CardTitle>
-                        <CardDescription>View scheduled classes and manage leave requests.</CardDescription>
+                        <CardDescription>View scheduled classes and request leave.</CardDescription>
                     </CardHeader>
                     <CardContent>
                        {!faculty ? (
@@ -242,6 +265,62 @@ export default function FacultyDashboardPage() {
                             </Table>
                         </div>
                        )}
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Leave History</CardTitle>
+                        <CardDescription>View the status of your past leave requests.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="rounded-lg border">
+                           <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Requested On</TableHead>
+                                        <TableHead>Class Details</TableHead>
+                                        <TableHead>Substitute</TableHead>
+                                        <TableHead>Status</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {leaveHistory.length === 0 ? (
+                                        <TableRow>
+                                            <TableCell colSpan={4} className="h-24 text-center">
+                                                You have not made any leave requests.
+                                            </TableCell>
+                                        </TableRow>
+                                    ) : (
+                                        leaveHistory.map(req => (
+                                            <TableRow key={req.id}>
+                                                <TableCell>
+                                                    {req.requestedAt ? new Date((req.requestedAt as any).seconds * 1000).toLocaleString() : 'N/A'}
+                                                </TableCell>
+                                                <TableCell>
+                                                    <div className="font-medium">{req.subject}</div>
+                                                    <div className="text-sm text-muted-foreground">
+                                                        {`Day ${req.day + 1}, Period ${req.period + 1} for ${req.batch}`}
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell>
+                                                    {req.substituteName || 'N/A'}
+                                                </TableCell>
+                                                <TableCell>
+                                                    <Badge variant={
+                                                        req.status === 'approved' ? 'default' :
+                                                        req.status === 'rejected' ? 'destructive' : 'secondary'
+                                                    } className="capitalize flex items-center gap-2">
+                                                        <StatusIcon status={req.status} />
+                                                        {req.status}
+                                                    </Badge>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </div>
                     </CardContent>
                 </Card>
             </main>

@@ -2,7 +2,7 @@
 'use server';
 
 import { suggestConflictResolutions } from '@/ai/flows/ai-powered-conflict-resolution';
-import { findAndAssignSubstitute, type FindAndAssignSubstituteInput } from '@/ai/flows/find-and-assign-substitute-flow';
+import { processLeaveRequest, type ProcessLeaveRequestInput } from '@/ai/flows/process-leave-request-flow';
 
 export async function getConflictSuggestions(conflicts: string): Promise<string> {
   try {
@@ -14,9 +14,9 @@ export async function getConflictSuggestions(conflicts: string): Promise<string>
   }
 }
 
-export async function requestLeaveAndAssignSubstitute(input: FindAndAssignSubstituteInput) {
+export async function handleLeaveRequestAction(input: ProcessLeaveRequestInput) {
     try {
-        const result = await findAndAssignSubstitute(input);
+        const result = await processLeaveRequest(input);
         return result;
     } catch (error) {
         console.error('Error processing leave request:', error);
