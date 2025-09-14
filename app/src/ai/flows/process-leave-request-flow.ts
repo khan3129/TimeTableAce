@@ -13,7 +13,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { db } from '@/lib/firebaseAdmin';
 import { z } from 'zod';
 import { findAndAssignSubstitute } from './find-and-assign-substitute-flow';
-import { ProcessLeaveRequestInputSchema, ProcessLeaveRequestOutputSchema, type LeaveRequest, type TimetableSlot, type FirestoreTimetable } from '@/lib/types';
+import { ProcessLeaveRequestInputSchema, ProcessLeaveRequestOutputSchema, type LeaveRequest, type FirestoreTimetable } from '@/lib/types';
 
 
 export async function processLeaveRequest(input: z.infer<typeof ProcessLeaveRequestInputSchema>): Promise<z.infer<typeof ProcessLeaveRequestOutputSchema>> {
