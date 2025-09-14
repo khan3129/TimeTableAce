@@ -130,8 +130,13 @@ const processLeaveRequestFlow = ai.defineFlow(
             
             return { success: false, message: "Invalid action." };
 
-        } catch (error) {
+        } catch (error: any) {
             console.error("Error processing leave request:", error);
+            
+            if (error.code === 2 || (error.message && error.message.includes('Could not refresh access token'))) {
+                 return { success: false, message: 'Authentication error: Could not connect to the database. Please try again.' };
+            }
+            
             const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
             return { success: false, message: `Transaction failed: ${errorMessage}` };
         }
