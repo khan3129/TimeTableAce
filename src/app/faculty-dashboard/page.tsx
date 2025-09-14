@@ -2,11 +2,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { onAuthStateChanged, type User } from "firebase/auth";
 import { collection, onSnapshot, doc, getDocs, query, where } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
 import { useRouter } from "next/navigation";
-import { Loader2, Calendar, LogOut, Bell, Home } from "lucide-react";
+import { Loader2, Calendar, Bell, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -14,11 +13,19 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { requestLeaveAndAssignSubstitute } from "@/lib/actions";
 import { type TimetableSlot, type Faculty } from "@/lib/types";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 export default function FacultyDashboardPage() {
-  const [user, setUser] = useState<User | null>(null);
+  const [allFaculties, setAllFaculties] = useState<Faculty[]>([]);
+  const [selectedFacultyId, setSelectedFacultyId] = useState<string | null>(null);
   const [faculty, setFaculty] = useState<Faculty | null>(null);
   const [timetable, setTimetable] = useState<(TimetableSlot | null)[][]>([]);
   const [days, setDays] = useState(0);
@@ -29,30 +36,35 @@ export default function FacultyDashboardPage() {
   const router = useRouter();
   const { toast } = useToast();
 
-  useEffect(() => {
-    const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        setUser(user);
-        const q = query(collection(db, "faculties"), where("email", "==", user.email));
-        const querySnapshot = await getDocs(q);
-        if (!querySnapshot.empty) {
-          const facultyDoc = querySnapshot.docs[0];
-          setFaculty({ id: facultyDoc.id, ...facultyDoc.data() } as Faculty);
-        } else {
-          // Not a faculty, redirect
-          toast({ title: "Access Denied", description: "You are not registered as a faculty member.", variant: "destructive" });
-          router.push("/");
+   useEffect(() => {
+    const unsubscribeFaculties = onSnapshot(collection(db, "faculties"), (snapshot) => {
+        const facultyList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Faculty));
+        setAllFaculties(facultyList);
+        if (!selectedFacultyId && facultyList.length > 0) {
+            // Auto-select the first faculty if none is selected
+            setSelectedFacultyId(facultyList[0].id);
         }
-      } else {
-        router.push("/login");
-      }
     });
-    return () => unsubscribeAuth();
-  }, [router, toast]);
+    return () => unsubscribeFaculties();
+  }, [selectedFacultyId]);
+
+
+  useEffect(() => {
+    if (selectedFacultyId) {
+        const selected = allFaculties.find(f => f.id === selectedFacultyId) || null;
+        setFaculty(selected);
+    }
+  }, [selectedFacultyId, allFaculties]);
   
   useEffect(() => {
-    if (!faculty) return;
+    if (!faculty) {
+        // Clear timetable if no faculty is selected
+        setTimetable([]);
+        setLoading(allFaculties.length > 0); // Still loading if there are faculties but none selected yet
+        return;
+    };
   
+    setLoading(true);
     const unsubscribeTimetable = onSnapshot(doc(db, "timetables", "latest"), (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
@@ -78,12 +90,14 @@ export default function FacultyDashboardPage() {
           }
         }
         setTimetable(personalTimetable);
+      } else {
+        setTimetable([]); // No timetable exists
       }
       setLoading(false);
     });
   
     return () => unsubscribeTimetable();
-  }, [faculty]);
+  }, [faculty, allFaculties]);
 
   const handleLeaveRequest = async (slot: TimetableSlot) => {
     if (!faculty) return;
@@ -122,7 +136,7 @@ export default function FacultyDashboardPage() {
   };
 
 
-  if (loading || !faculty) {
+  if (loading && allFaculties.length === 0) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -149,12 +163,18 @@ export default function FacultyDashboardPage() {
             <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-card/50 backdrop-blur-sm px-6">
                 <h1 className="text-2xl font-bold text-primary">Faculty Dashboard</h1>
                  <div className="flex items-center gap-4">
-                    <span className="text-sm text-muted-foreground">{faculty.name} ({faculty.email})</span>
+                    <Select onValueChange={setSelectedFacultyId} value={selectedFacultyId || ''}>
+                        <SelectTrigger className="w-[280px]">
+                            <SelectValue placeholder="Select a faculty member" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {allFaculties.map(f => (
+                                <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                     <Button variant="ghost" size="icon" className="rounded-full">
                         <Bell className="h-5 w-5" />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="rounded-full" onClick={() => auth.signOut()}>
-                        <LogOut className="h-5 w-5" />
                     </Button>
                 </div>
             </header>
@@ -162,10 +182,23 @@ export default function FacultyDashboardPage() {
             <main className="flex-1 overflow-auto p-6">
                 <Card>
                     <CardHeader>
-                        <CardTitle>Your Weekly Timetable</CardTitle>
-                        <CardDescription>View your scheduled classes and manage leave requests.</CardDescription>
+                        <CardTitle>{faculty ? `${faculty.name}'s Weekly Timetable` : 'Select a Faculty'}</CardTitle>
+                        <CardDescription>View scheduled classes and manage leave requests.</CardDescription>
                     </CardHeader>
                     <CardContent>
+                       {loading ? (
+                            <div className="flex justify-center items-center h-64">
+                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                            </div>
+                       ) : !faculty ? (
+                         <div className="text-center text-muted-foreground py-16">
+                            Please select a faculty member to view their timetable.
+                         </div>
+                       ) : timetable.length === 0 ? (
+                         <div className="text-center text-muted-foreground py-16">
+                            No timetable has been generated yet, or this faculty has no classes scheduled.
+                         </div>
+                       ) : (
                         <div className="rounded-lg border">
                             <Table>
                                 <TableHeader>
@@ -214,6 +247,7 @@ export default function FacultyDashboardPage() {
                                 </TableBody>
                             </Table>
                         </div>
+                       )}
                     </CardContent>
                 </Card>
             </main>
@@ -222,3 +256,4 @@ export default function FacultyDashboardPage() {
   );
 }
 
+    
