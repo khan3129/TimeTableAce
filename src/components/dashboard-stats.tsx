@@ -10,20 +10,20 @@ import { useRoomUtilization, type RoomUtilizationData } from "@/hooks/use-room-u
 import { Skeleton } from "./ui/skeleton"
 
 export function DashboardStats() {
-  const facultiesCount = useFirestoreCount('faculties');
-  const roomsCount = useFirestoreCount('rooms');
-  const subjectsCount = useFirestoreCount('subjects');
-  const batchesCount = useFirestoreCount('batches');
+  const { count: facultiesCount, isLoading: isLoadingFaculties } = useFirestoreCount('faculties');
+  const { count: roomsCount, isLoading: isLoadingRooms } = useFirestoreCount('rooms');
+  const { count: subjectsCount, isLoading: isLoadingSubjects } = useFirestoreCount('subjects');
+  const { count: batchesCount, isLoading: isLoadingBatches } = useFirestoreCount('batches');
 
   const { workloadData, isLoading: isLoadingWorkload } = useFacultyWorkload();
   const { utilizationData, isLoading: isLoadingUtilization } = useRoomUtilization();
 
   return (
     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-      <StatCard title="Total Faculties" value={facultiesCount} icon={Users} />
-      <StatCard title="Total Rooms" value={roomsCount} icon={Building} />
-      <StatCard title="Total Subjects" value={subjectsCount} icon={Book} />
-      <StatCard title="Total Batches" value={batchesCount} icon={User} />
+      <StatCard title="Total Faculties" value={facultiesCount} isLoading={isLoadingFaculties} icon={Users} />
+      <StatCard title="Total Rooms" value={roomsCount} isLoading={isLoadingRooms} icon={Building} />
+      <StatCard title="Total Subjects" value={subjectsCount} isLoading={isLoadingSubjects} icon={Book} />
+      <StatCard title="Total Batches" value={batchesCount} isLoading={isLoadingBatches} icon={User} />
       
       <ChartCard 
         title="Faculty Workload (Classes/Week)" 
@@ -43,7 +43,7 @@ export function DashboardStats() {
   )
 }
 
-function StatCard({ title, value, icon: Icon }: { title: string; value: number | null; icon: React.ElementType }) {
+function StatCard({ title, value, isLoading, icon: Icon }: { title: string; value: number; isLoading: boolean; icon: React.ElementType }) {
   return (
     <Card className="bg-card/50 backdrop-blur-sm border-border/50 shadow-lg transition-all hover:scale-105 hover:shadow-primary/20">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -51,7 +51,7 @@ function StatCard({ title, value, icon: Icon }: { title: string; value: number |
         <Icon className="h-4 w-4 text-muted-foreground" />
       </CardHeader>
       <CardContent>
-        {value === null ? (
+        {isLoading ? (
           <Skeleton className="h-8 w-1/4" />
         ) : (
           <div className="text-2xl font-bold">{value}</div>
@@ -105,5 +105,3 @@ function ChartCard({ title, data, dataKey, isLoading, yAxisFormatter }: ChartCar
         </Card>
     )
 }
-
-    
