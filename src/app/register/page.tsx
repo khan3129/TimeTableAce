@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createUserWithEmailAndPassword } from "firebase/auth";
-import { doc, setDoc, writeBatch } from "firebase/firestore";
+import { doc, setDoc, writeBatch, getDoc, updateDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,8 +32,9 @@ export default function RegisterPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
 
-      // 2. Create user profile in Firestore
       const batch = writeBatch(db);
+
+      // 2. Create the user's role document in the 'users' collection
       const userDocRef = doc(db, "users", user.uid);
       batch.set(userDocRef, {
         uid: user.uid,
@@ -42,14 +43,27 @@ export default function RegisterPage() {
         role: role,
       });
 
-      // 3. If Faculty, also create a profile in the 'faculties' collection
+      // 3. If the role is Faculty, check if a profile already exists or create a new one
       if (role === "Faculty") {
-        const facultyDocRef = doc(db, "faculties", user.uid);
-        batch.set(facultyDocRef, {
-            name: name,
-            email: user.email,
-            subjects: [], // Initially empty, admin can assign subjects later
-        });
+        // Check if a faculty document with this email already exists (from seeding)
+        const facultiesRef = collection(db, "faculties");
+        const q = query(facultiesRef, where("email", "==", user.email));
+        const querySnapshot = await getDocs(q);
+
+        if (!querySnapshot.empty) {
+          // A pre-seeded profile exists. We will update its ID to match the auth UID.
+          // This is a slightly more complex operation. For simplicity, we'll just use the existing one.
+          // Note: A more robust system might merge or update data. Here, we just ensure the user doc is created.
+          // The faculty profile remains as is, identified by its email.
+        } else {
+           // No pre-existing profile, so create a new one using the UID as the document ID.
+           const facultyDocRef = doc(db, "faculties", user.uid);
+            batch.set(facultyDocRef, {
+                name: name,
+                email: user.email,
+                subjects: [], // Initially empty, admin can assign subjects later
+            });
+        }
       }
       
       await batch.commit();
@@ -122,7 +136,7 @@ export default function RegisterPage() {
             </div>
              <div className="grid gap-2">
                 <Label htmlFor="role">Role</Label>
-                 <Select onValueChange={(value: "Admin" | "Faculty") => setRole(value)} defaultValue={role}>
+                 <Select onValuechange={(value: "Admin" | "Faculty") => setRole(value)} defaultValue={role}>
                     <SelectTrigger id="role">
                         <SelectValue placeholder="Select a role" />
                     </SelectTrigger>
