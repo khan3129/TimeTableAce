@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useRouter } from "next/navigation";
 import { createUserWithEmailAndPassword } from "firebase/auth";
-import { doc, setDoc, collection, query, where, getDocs, writeBatch } from "firebase/firestore";
+import { doc, setDoc, collection, query, where, getDocs, writeBatch, addDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +27,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 
 
 const registerSchema = z.object({
+  name: z.string().min(2, "Name must be at least 2 characters."),
   email: z.string().email("Invalid email address."),
   password: z.string().min(6, "Password must be at least 6 characters."),
   role: z.enum(["Admin", "Faculty", "Student"], { required_error: "Please select a role."}),
@@ -41,6 +42,7 @@ export default function RegisterPage() {
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
+      name: "",
       email: "",
       password: "",
     }
@@ -49,35 +51,6 @@ export default function RegisterPage() {
   const onSubmit = async (data: RegisterFormValues) => {
     setIsLoading(true);
     try {
-      // ---- Faculty Registration Validation ----
-      if (data.role === 'Faculty') {
-        const facultiesRef = collection(db, "faculties");
-        const q = query(facultiesRef, where("email", "==", data.email));
-        const querySnapshot = await getDocs(q);
-
-        if (querySnapshot.empty) {
-          toast({
-            title: "Registration Failed",
-            description: "This email is not registered as a faculty member. Please contact an admin.",
-            variant: "destructive",
-          });
-          setIsLoading(false);
-          return;
-        }
-
-        const facultyDoc = querySnapshot.docs[0];
-        if (facultyDoc.data().uid) {
-            toast({
-                title: "Registration Failed",
-                description: "This faculty account has already been registered. Please log in instead.",
-                variant: "destructive",
-            });
-            setIsLoading(false);
-            return;
-        }
-      }
-      // ---- End Faculty Validation ----
-
       // 1. Create user in Firebase Auth
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
@@ -93,13 +66,15 @@ export default function RegisterPage() {
         createdAt: new Date(),
       });
       
-      // 3. If faculty, link the UID to the existing faculty document
+      // 3. If faculty, create a new faculty document
       if (data.role === 'Faculty') {
-        const facultiesRef = collection(db, "faculties");
-        const q = query(facultiesRef, where("email", "==", data.email));
-        const querySnapshot = await getDocs(q);
-        const facultyDoc = querySnapshot.docs[0];
-        batch.update(facultyDoc.ref, { uid: user.uid });
+        const newFacultyRef = doc(collection(db, "faculties"));
+        batch.set(newFacultyRef, {
+            uid: user.uid,
+            name: data.name,
+            email: data.email,
+            subjects: [] // Initially empty, admin can update later
+        });
       }
 
       await batch.commit();
@@ -149,6 +124,19 @@ export default function RegisterPage() {
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)}>
             <CardContent className="grid gap-4">
+               <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Full Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Jane Doe" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <FormField
                 control={form.control}
                 name="email"
