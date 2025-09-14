@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { Faculty } from "@/lib/types";
@@ -13,10 +14,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { PlusCircle, Trash2, Loader2 } from "lucide-react";
+import { PlusCircle, Trash2, Loader2, Pencil } from "lucide-react";
 import { ScrollArea } from "./ui/scroll-area";
 import { Skeleton } from "./ui/skeleton";
 import { cn } from "@/lib/utils";
+import { EditFacultyDialog } from "./edit-faculty-dialog";
 
 const facultyFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
@@ -32,6 +34,7 @@ export function FacultiesManager({ highlightedId }: FacultiesManagerProps) {
   const [faculties, setFaculties] = useState<Faculty[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [editingFaculty, setEditingFaculty] = useState<Faculty | null>(null);
 
   useEffect(() => {
     const unsubscribe = onSnapshot(collection(db, "faculties"), (snapshot) => {
@@ -74,6 +77,7 @@ export function FacultiesManager({ highlightedId }: FacultiesManagerProps) {
   };
 
   return (
+    <>
     <Card className="h-full flex flex-col bg-card/50 backdrop-blur-sm border-border/50 shadow-lg">
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
@@ -188,6 +192,9 @@ export function FacultiesManager({ highlightedId }: FacultiesManagerProps) {
                         </div>
                       </TableCell>
                       <TableCell className="text-right">
+                        <Button variant="ghost" size="icon" onClick={() => setEditingFaculty(faculty)}>
+                           <Pencil className="h-4 w-4 text-primary" />
+                        </Button>
                         <Button variant="ghost" size="icon" onClick={() => deleteFaculty(faculty.id)}>
                           <Trash2 className="h-4 w-4 text-destructive" />
                         </Button>
@@ -201,5 +208,14 @@ export function FacultiesManager({ highlightedId }: FacultiesManagerProps) {
         </div>
       </CardContent>
     </Card>
+
+    {editingFaculty && (
+        <EditFacultyDialog
+            faculty={editingFaculty}
+            isOpen={!!editingFaculty}
+            onOpenChange={(isOpen) => !isOpen && setEditingFaculty(null)}
+        />
+    )}
+    </>
   );
 }
