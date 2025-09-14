@@ -341,7 +341,7 @@ export default function DashboardPage() {
       case "Subjects":
         return <SubjectsManager highlightedId={highlightedItemId} />;
       case "Faculty Dashboard":
-        router.push("/faculty-dashboard");
+        // This case is now handled by the onClick handler, but we keep it here to avoid rendering anything else.
         return null;
       default:
         return (
@@ -373,13 +373,20 @@ export default function DashboardPage() {
             <nav className="flex flex-col items-center gap-2">
               {(Object.keys(navIcons) as NavItem[]).map((item) => {
                 const Icon = navIcons[item];
+                const handleNavClick = () => {
+                  if (item === "Faculty Dashboard") {
+                    router.push("/faculty-dashboard");
+                  } else {
+                    setActiveNav(item);
+                  }
+                };
                 return (
                   <Button
                     key={item}
                     variant={activeNav === item ? "secondary" : "ghost"}
                     size="icon"
                     className="rounded-lg transition-all duration-300 hover:scale-110"
-                    onClick={() => setActiveNav(item)}
+                    onClick={handleNavClick}
                     aria-label={item}
                   >
                     <Icon className="h-5 w-5" />
