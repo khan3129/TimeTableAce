@@ -10,7 +10,7 @@
 
 import { ai } from '@/ai/genkit';
 import { initializeApp, getApps, App, applicationDefault } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import type { Faculty, TimetableSlot, FindAndAssignSubstituteInput, FindAndAssignSubstituteOutput } from '@/lib/types';
 import { FindAndAssignSubstituteInputSchema, FindAndAssignSubstituteOutputSchema } from '@/lib/types';
 
@@ -19,7 +19,7 @@ let app: App;
 if (!getApps().length) {
     app = initializeApp({
         credential: applicationDefault(),
-        projectId: "studio-6470969464-12940",
+        projectId: process.env.GCLOUD_PROJECT,
     });
 } else {
     app = getApps()[0];
@@ -55,7 +55,7 @@ const findAndAssignSubstituteFlow = ai.defineFlow(
             return { success: false, message: "Latest timetable not found." };
         }
         const timetableData = timetableDoc.data()!;
-        const timetable = timetableData.timetable as Record<string, (TimetableSlot | null)[][]>;
+        const timetable = timetableData.timetable as Record<string, Record<string, (TimetableSlot | null)[]>>;
         
         // 3. Find a potential substitute
         let substitute: Faculty | null = null;
@@ -68,16 +68,17 @@ const findAndAssignSubstituteFlow = ai.defineFlow(
             // Rule 3: Must be free at that time slot
             let isFree = true;
             for (const batchName in timetable) {
-                const slot = timetable[batchName][day][period];
+                const daySlots = timetable[batchName]?.[`day${day}`] || [];
+                const slot = daySlots[period];
                 if (slot && slot.faculty === potentialSub.name) {
                     isFree = false;
                     break;
                 }
             }
-            if (isFree) {
-                substitute = potentialSub;
-                break; // Found one
-            }
+            if (!isFree) continue;
+
+            substitute = potentialSub;
+            break; // Found one
         }
 
         if (!substitute) {
@@ -91,7 +92,8 @@ const findAndAssignSubstituteFlow = ai.defineFlow(
         let originalSlot: TimetableSlot | null = null;
         let batchToUpdate: string | null = null;
         for (const batchName in timetable) {
-            const slot = timetable[batchName][day][period];
+            const daySlots = timetable[batchName]?.[`day${day}`] || [];
+            const slot = daySlots[period];
             if (slot && slot.faculty === facultyName) {
                 originalSlot = slot;
                 batchToUpdate = batchName;
@@ -104,7 +106,7 @@ const findAndAssignSubstituteFlow = ai.defineFlow(
         }
         
         // Update the faculty in the timetable data object
-        timetable[batchToUpdate][day][period]!.faculty = substitute.name;
+        timetable[batchToUpdate][`day${day}`]![period]!.faculty = substitute.name;
 
         // Write the entire updated timetable object back to Firestore
         batch.update(timetableDocRef, { timetable });
@@ -119,15 +121,15 @@ const findAndAssignSubstituteFlow = ai.defineFlow(
             subject,
             day,
             period,
-            requestedAt: new Date(),
+            requestedAt: Timestamp.now(),
         });
         
         // Create a notification for the substitute
         const substituteNotificationRef = db.collection("notifications").doc();
         batch.set(substituteNotificationRef, {
             userId: substitute.id,
-            message: `You have been assigned as a substitute for ${facultyName} for ${subject} on ${timeSlotKey}.`,
-            createdAt: new Date(),
+            message: `You have been assigned as a substitute for ${facultyName} for ${subject} on Day ${day + 1}, Period ${period + 1}.`,
+            createdAt: Timestamp.now(),
             read: false,
         });
 
@@ -136,7 +138,7 @@ const findAndAssignSubstituteFlow = ai.defineFlow(
         batch.set(adminNotificationRef, {
             userId: 'admin_user', // Placeholder for an admin user
             message: `${facultyName} is on leave. ${substitute.name} is substituting.`,
-            createdAt: new Date(),
+            createdAt: Timestamp.now(),
             read: false,
         });
 

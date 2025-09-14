@@ -73,13 +73,12 @@ export default function FacultyDashboardPage() {
         const personalTimetable: (TimetableSlot | null)[][] = Array(daysPerWeek).fill(null).map(() => Array(periodsPerDay).fill(null));
   
         for (const batchName in fullTimetable) {
-          const batchTimetable = fullTimetable[batchName];
           for (let day = 0; day < daysPerWeek; day++) {
-             const daySlots = batchTimetable[`day${day}`] || [];
+             const daySlots = fullTimetable[batchName]?.[`day${day}`] || [];
             for (let period = 0; period < periodsPerDay; period++) {
               const slot = daySlots[period];
               if (slot && slot.faculty === faculty.name) {
-                personalTimetable[day][period] = slot;
+                personalTimetable[day][period] = { ...slot, day, period };
               }
             }
           }
@@ -150,7 +149,7 @@ export default function FacultyDashboardPage() {
                     <Calendar className="h-8 w-8 text-primary" />
                 </div>
                 <nav className="flex flex-col items-center gap-2">
-                    <Button variant="secondary" size="icon" className="rounded-lg" onClick={() => router.push('/')}>
+                    <Button variant="secondary" size="icon" className="rounded-lg" onClick={() => router.push('/faculty-dashboard')}>
                         <Home className="h-5 w-5" />
                     </Button>
                 </nav>
