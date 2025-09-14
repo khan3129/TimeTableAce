@@ -85,7 +85,10 @@ export default function LoginPage() {
       let description = "An unexpected error occurred.";
       if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
         description = "Invalid email or password. Please try again.";
-      } else {
+      } else if (error.code === 'auth/configuration-not-found') {
+        description = "Authentication is not configured. Please enable Email/Password sign-in in the Firebase Console.";
+      }
+      else {
         description = error.message;
       }
       toast({
