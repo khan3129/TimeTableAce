@@ -1,9 +1,9 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { signInWithEmailAndPassword, onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
@@ -35,16 +35,14 @@ export default function LoginPage() {
       if (userDoc.exists()) {
         const userData = userDoc.data();
         if (userData.role === "Admin") {
-          router.push("/");
+           window.location.href = "/";
         } else if (userData.role === "Faculty") {
-          router.push("/faculty-dashboard");
+           window.location.href = "/faculty-dashboard";
         } else {
           // Default redirect if role is not set or unexpected
-          router.push("/");
+          window.location.href = "/";
         }
       } else {
-        // This case handles users that exist in Auth but not in the users collection.
-        // It could be an error state or a partially completed registration.
         throw new Error("User role not found.");
       }
     } catch (error: any) {
