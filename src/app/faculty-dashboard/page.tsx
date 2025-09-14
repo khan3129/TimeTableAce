@@ -29,14 +29,10 @@ export default function FacultyDashboardPage() {
   const { user, userRole, loading } = useAuth();
 
   useEffect(() => {
-    // Wait until loading is false before making a decision
-    if (!loading) {
-      if (!user) {
-        // If no user, redirect to login
-        router.push('/login');
-      }
-      // If user is logged in, do nothing and let the page render
-      // Role checks (if any) can be added here
+    if (loading) return; // Wait until loading is false
+
+    if (!user) {
+      router.push('/login');
     }
   }, [user, loading, router]);
 
@@ -251,3 +247,5 @@ export default function FacultyDashboardPage() {
      </div>
   );
 }
+
+    
