@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useRouter } from "next/navigation";
 import { createUserWithEmailAndPassword } from "firebase/auth";
-import { doc, setDoc, collection, query, where, getDocs, writeBatch, addDoc } from "firebase/firestore";
+import { doc, setDoc, collection, writeBatch } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,7 +68,7 @@ export default function RegisterPage() {
       
       // 3. If faculty, create a new faculty document
       if (data.role === 'Faculty') {
-        const newFacultyRef = doc(collection(db, "faculties"));
+        const newFacultyRef = doc(collection(db, "faculties")); // Create a ref for a new document
         batch.set(newFacultyRef, {
             uid: user.uid,
             name: data.name,
