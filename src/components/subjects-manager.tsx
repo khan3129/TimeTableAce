@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { Subject } from "@/lib/types";
@@ -18,7 +19,7 @@ import { Skeleton } from "./ui/skeleton";
 import { cn } from "@/lib/utils";
 
 const subjectFormSchema = z.object({
-  name: z.string().min(3, "Name must be at least 3 characters."),
+  name: z.string().min(1, "Name must be at least 1 character.").max(15, "Name cannot exceed 15 characters."),
   code: z.string().min(2, "Code must be at least 2 characters."),
   credits: z.coerce.number().min(1, "Credits must be at least 1.").max(6, "Credits cannot exceed 6."),
 });
