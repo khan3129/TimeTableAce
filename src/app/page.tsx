@@ -60,12 +60,12 @@ export default function DashboardPage() {
   const { user, userRole, loading } = useAuth();
 
    useEffect(() => {
-    if (loading) return; // Wait until loading is false
-
-    if (!user) {
-      router.push('/login');
-    } else if (userRole && userRole !== 'Admin') {
-      router.push('/faculty-dashboard'); 
+    if (!loading) {
+      if (!user) {
+        router.push('/login');
+      } else if (userRole !== 'Admin') {
+        router.push('/faculty-dashboard'); 
+      }
     }
   }, [user, userRole, loading, router]);
 
@@ -329,7 +329,7 @@ export default function DashboardPage() {
     }
   };
 
-  if (loading || !user || !userRole) {
+  if (loading || !user || userRole !== 'Admin') {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />

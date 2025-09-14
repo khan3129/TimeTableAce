@@ -29,12 +29,14 @@ export default function FacultyDashboardPage() {
   const { user, userRole, loading } = useAuth();
 
   useEffect(() => {
-    if (loading) return; // Wait until loading is false
-
-    if (!user) {
-      router.push('/login');
+    if (!loading) {
+      if (!user) {
+        router.push('/login');
+      } else if (userRole !== 'Faculty') {
+        router.push('/');
+      }
     }
-  }, [user, loading, router]);
+  }, [user, userRole, loading, router]);
 
   useEffect(() => {
     if (!user) return;
@@ -133,7 +135,7 @@ export default function FacultyDashboardPage() {
     router.push('/login');
   };
 
-  if (loading || !user) {
+  if (loading || !user || userRole !== 'Faculty') {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
