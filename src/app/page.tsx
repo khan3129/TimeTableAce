@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Bell, Book, Building, Calendar, Database, Users, UserCheck } from "lucide-react";
+import { Bell, Book, Building, Calendar, Database, Users, UserCheck, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DashboardStats } from "@/components/dashboard-stats";
 import { TimetableDisplay } from "@/components/timetable-display";
@@ -16,12 +16,13 @@ import { RoomsManager } from "@/components/rooms-manager";
 import { BatchesManager } from "@/components/batches-manager";
 import { SubjectsManager } from "@/components/subjects-manager";
 import { collection, onSnapshot, doc, setDoc, writeBatch, getDocs } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { GlobalSearch, type SearchResult } from "@/components/global-search";
 import { FacultyDetailDialog } from "@/components/faculty-detail-dialog";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
 
 type NavItem = "Dashboard" | "Faculties" | "Rooms" | "Batches" | "Subjects" | "Timetable";
 type TimetableState = "form" | "generating" | "success" | "conflict" | "error";
@@ -56,6 +57,18 @@ export default function DashboardPage() {
   const [isFacultyDetailOpen, setIsFacultyDetailOpen] = useState(false);
 
   const router = useRouter();
+  const { user, userRole, loading } = useAuth();
+
+   useEffect(() => {
+    if (!loading) {
+      if (!user) {
+        router.push('/login');
+      } else if (userRole && userRole !== 'Admin') {
+        // If user is not an admin, redirect them
+        router.push('/faculty-dashboard'); 
+      }
+    }
+  }, [user, userRole, loading, router]);
 
 
   useEffect(() => {
@@ -172,13 +185,10 @@ export default function DashboardPage() {
 
   const saveTimetable = async (batchedGrid: BatchedTimetable, days: number, periods: number) => {
     try {
-      // Create a Firestore-compatible version of the timetable
       const savableTimetable: Record<string, Record<string, (TimetableSlot | null)[]>> = {};
-
       for (const batchName in batchedGrid) {
         savableTimetable[batchName] = {};
         batchedGrid[batchName].forEach((daySlots, dayIndex) => {
-          // Convert each slot to a plain object or null
           const serializableDaySlots = daySlots.map(slot => slot ? { ...slot } : null);
           savableTimetable[batchName][`day${dayIndex}`] = serializableDaySlots;
         });
@@ -248,11 +258,14 @@ export default function DashboardPage() {
     } else {
       setActiveNav(item.type);
       setHighlightedItemId(item.id);
-      // Reset highlight after a delay to allow for animation
       setTimeout(() => setHighlightedItemId(null), 2000);
     }
   };
 
+  const handleLogout = async () => {
+    await auth.signOut();
+    router.push('/login');
+  };
 
   const renderTimetableContent = () => {
     switch (timetableState) {
@@ -286,7 +299,6 @@ export default function DashboardPage() {
     }
   };
 
-
   const renderContent = () => {
     switch (activeNav) {
       case "Dashboard":
@@ -318,7 +330,7 @@ export default function DashboardPage() {
     }
   };
 
-  if (isLoadingResources) {
+  if (loading || !user || userRole !== 'Admin') {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -326,11 +338,9 @@ export default function DashboardPage() {
     );
   }
 
-
   return (
     <>
       <div className="flex min-h-screen w-full bg-background text-foreground">
-        {/* Sidebar */}
         <aside className="fixed left-0 top-0 z-40 flex h-full w-16 flex-col items-center justify-between border-r border-border bg-card/50 backdrop-blur-sm py-4">
           <div>
             <div className="p-2 mb-4">
@@ -360,7 +370,6 @@ export default function DashboardPage() {
         </aside>
 
         <div className="flex flex-1 flex-col ml-16">
-          {/* Top Bar */}
           <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-card/50 backdrop-blur-sm px-6">
             <h1 className="text-2xl font-bold text-primary">{activeNav}</h1>
             <div className="flex items-center gap-4">
@@ -378,10 +387,18 @@ export default function DashboardPage() {
                 <UserCheck className="h-5 w-5 mr-2" />
                 Faculty View
               </Button>
+              <Button 
+                variant="ghost" 
+                size="icon"
+                className="rounded-full" 
+                onClick={handleLogout}
+                aria-label="Logout"
+              >
+                <LogOut className="h-5 w-5" />
+              </Button>
             </div>
           </header>
 
-          {/* Main Content */}
           <main className="flex-1 overflow-auto p-6">
             <div className="transition-all duration-500 h-full">
               {renderContent()}

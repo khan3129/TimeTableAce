@@ -1,6 +1,13 @@
 
 import { z } from 'zod';
 
+export interface UserProfile {
+  uid: string;
+  email: string;
+  name: string;
+  role: 'Admin' | 'Faculty';
+}
+
 export interface TimetableInput {
   faculties: Faculty[];
   rooms: Room[];
