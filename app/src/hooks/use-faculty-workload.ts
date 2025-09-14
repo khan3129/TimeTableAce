@@ -34,7 +34,6 @@ export function useFacultyWorkload() {
         // Iterate through each batch's timetable
         for (const batchName in timetable) {
           const gridByDay = timetable[batchName]; // This is an object like { day0: [...], day1: [...] }
-          // The error was here: gridByDay is not an array. We need to iterate over its values.
           for (const dayKey in gridByDay) {
             const daySlots = gridByDay[dayKey];
             daySlots.forEach(slot => {
