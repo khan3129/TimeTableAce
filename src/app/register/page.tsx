@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createUserWithEmailAndPassword } from "firebase/auth";
-import { doc, setDoc, writeBatch, getDoc, updateDoc, collection, query, where, getDocs } from "firebase/firestore";
+import { doc, setDoc, writeBatch, getDoc, updateDoc, collection, query, where, getDocs, deleteDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,7 +43,7 @@ export default function RegisterPage() {
         role: role,
       });
 
-      // 3. If the role is Faculty, check if a profile already exists or create a new one
+      // 3. If the role is Faculty, link or create their profile
       if (role === "Faculty") {
         // Check if a faculty document with this email already exists (from seeding)
         const facultiesRef = collection(db, "faculties");
@@ -51,10 +51,21 @@ export default function RegisterPage() {
         const querySnapshot = await getDocs(q);
 
         if (!querySnapshot.empty) {
-          // A pre-seeded profile exists. We will update its ID to match the auth UID.
-          // This is a slightly more complex operation. For simplicity, we'll just use the existing one.
-          // Note: A more robust system might merge or update data. Here, we just ensure the user doc is created.
-          // The faculty profile remains as is, identified by its email.
+          // A pre-seeded profile exists. We will copy its data to a new doc with the correct UID
+          // and delete the old one to avoid orphans.
+          const seededDoc = querySnapshot.docs[0];
+          const seededData = seededDoc.data();
+          
+          const facultyDocRef = doc(db, "faculties", user.uid);
+          batch.set(facultyDocRef, {
+              name: seededData.name || name, // Prefer seeded name
+              email: user.email,
+              subjects: seededData.subjects || [], // Copy subjects
+          });
+
+          // Delete the old, randomly-ID'd document
+          batch.delete(seededDoc.ref);
+
         } else {
            // No pre-existing profile, so create a new one using the UID as the document ID.
            const facultyDocRef = doc(db, "faculties", user.uid);
@@ -69,6 +80,11 @@ export default function RegisterPage() {
       await batch.commit();
 
       // 4. Redirect based on role
+      toast({
+        title: "Registration Successful",
+        description: "Redirecting to your dashboard...",
+      });
+
       if (role === "Admin") {
         router.push("/");
       } else {

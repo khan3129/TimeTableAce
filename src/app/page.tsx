@@ -62,12 +62,13 @@ export default function DashboardPage() {
   const { user, userRole, loading, userProfile } = useAuth();
 
    useEffect(() => {
-    if (!loading) {
-      if (!user) {
-        router.push('/login');
-      } else if (userRole !== 'Admin') {
-        router.push('/faculty-dashboard'); 
-      }
+    if (loading) {
+      return; // Wait until loading is finished
+    }
+    if (!user) {
+      router.push('/login');
+    } else if (userRole !== 'Admin') {
+      router.push('/faculty-dashboard'); 
     }
   }, [user, userRole, loading, router]);
 
