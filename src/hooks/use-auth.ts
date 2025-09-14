@@ -16,10 +16,10 @@ export function useAuth() {
   const { toast } = useToast();
 
   useEffect(() => {
-    const unsubscribeAuth = onAuthStateChanged(auth, async (authUser) => {
+    const unsubscribeAuth = onAuthStateChanged(auth, (authUser) => {
+      setLoading(true); // Reset loading state on auth change
       setUser(authUser);
       if (!authUser) {
-        // If user logs out, reset state and finish loading
         setUserRole(null);
         setUserProfile(null);
         setLoading(false);
@@ -30,25 +30,21 @@ export function useAuth() {
   }, []);
 
   useEffect(() => {
-    if (user === null && !loading) {
-      // If auth state is confirmed to be logged out, no need to do anything else.
-      return;
-    }
-
     if (user) {
       const userDocRef = doc(db, 'users', user.uid);
-      const unsubscribeFirestore = onSnapshot(userDocRef, 
+      const unsubscribeFirestore = onSnapshot(userDocRef,
         (docSnap) => {
           if (docSnap.exists()) {
             const userData = docSnap.data() as UserProfile;
             setUserProfile(userData);
             setUserRole(userData.role);
           } else {
-            setUserRole(null);
-            setUserProfile(null);
+            // User exists in Auth, but not in Firestore users collection yet.
+            // This can happen during registration. Let's not set role to null immediately.
+            // The registration page will create this doc.
           }
-          setLoading(false); // Finish loading ONLY after getting the role
-        }, 
+          setLoading(false); // Done loading after we have a user and have checked for their role doc
+        },
         (error) => {
           console.error("Firestore permission error:", error);
           if (error.code === 'permission-denied') {
@@ -65,12 +61,8 @@ export function useAuth() {
         }
       );
       return () => unsubscribeFirestore();
-    } else if (!loading) {
-      // Handles the case where onAuthStateChanged initially returns null but hasn't finished.
-      // Now we can be sure auth is done, and there's no user.
-      setLoading(false);
     }
-  }, [user, loading, toast]);
+  }, [user, toast]);
 
   return { user, userRole, loading, userProfile };
 }

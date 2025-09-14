@@ -51,16 +51,16 @@ export default function RegisterPage() {
         const querySnapshot = await getDocs(q);
 
         if (!querySnapshot.empty) {
-          // A pre-seeded/admin-created profile exists.
-          // We will copy its data to a new doc with the correct UID and delete the old one.
+          // A pre-seeded/admin-created profile exists. We will use its data.
           const existingDoc = querySnapshot.docs[0];
           const existingData = existingDoc.data();
           
+          // Create the new faculty document with the correct UID (from Auth)
           const facultyDocRef = doc(db, "faculties", user.uid);
           batch.set(facultyDocRef, {
-              name: existingData.name || name, // Prefer existing name
+              name: existingData.name || name, // Prefer existing name from seed
               email: user.email,
-              subjects: existingData.subjects || [], // Copy subjects
+              subjects: existingData.subjects || [], // Copy subjects from seed
           });
 
           // Delete the old, randomly-ID'd document to prevent orphans
