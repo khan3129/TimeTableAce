@@ -45,26 +45,26 @@ export default function RegisterPage() {
 
       // 3. If the role is Faculty, link or create their profile
       if (role === "Faculty") {
-        // Check if a faculty document with this email already exists (from seeding)
+        // Check if a faculty document with this email already exists (from seeding or admin creation)
         const facultiesRef = collection(db, "faculties");
         const q = query(facultiesRef, where("email", "==", user.email));
         const querySnapshot = await getDocs(q);
 
         if (!querySnapshot.empty) {
-          // A pre-seeded profile exists. We will copy its data to a new doc with the correct UID
-          // and delete the old one to avoid orphans.
-          const seededDoc = querySnapshot.docs[0];
-          const seededData = seededDoc.data();
+          // A pre-seeded/admin-created profile exists.
+          // We will copy its data to a new doc with the correct UID and delete the old one.
+          const existingDoc = querySnapshot.docs[0];
+          const existingData = existingDoc.data();
           
           const facultyDocRef = doc(db, "faculties", user.uid);
           batch.set(facultyDocRef, {
-              name: seededData.name || name, // Prefer seeded name
+              name: existingData.name || name, // Prefer existing name
               email: user.email,
-              subjects: seededData.subjects || [], // Copy subjects
+              subjects: existingData.subjects || [], // Copy subjects
           });
 
-          // Delete the old, randomly-ID'd document
-          batch.delete(seededDoc.ref);
+          // Delete the old, randomly-ID'd document to prevent orphans
+          batch.delete(existingDoc.ref);
 
         } else {
            // No pre-existing profile, so create a new one using the UID as the document ID.
@@ -152,7 +152,7 @@ export default function RegisterPage() {
             </div>
              <div className="grid gap-2">
                 <Label htmlFor="role">Role</Label>
-                 <Select onValuechange={(value: "Admin" | "Faculty") => setRole(value)} defaultValue={role}>
+                 <Select onValueChange={(value) => setRole(value as "Admin" | "Faculty")} defaultValue={role}>
                     <SelectTrigger id="role">
                         <SelectValue placeholder="Select a role" />
                     </SelectTrigger>
