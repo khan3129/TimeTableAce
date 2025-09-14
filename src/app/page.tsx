@@ -93,7 +93,7 @@ export default function DashboardPage() {
     try {
       const collectionsToCheck = ["faculties", "subjects", "rooms", "batches"];
       let isDataPresent = false;
-      for (const col of theCollectionsToCheck) {
+      for (const col of collectionsToCheck) {
         const snapshot = await getDocs(collection(db, col));
         if (!snapshot.empty) {
           isDataPresent = true;
@@ -368,13 +368,13 @@ export default function DashboardPage() {
                 <span className="sr-only">Notifications</span>
               </Button>
                <Button 
-                variant="ghost" 
-                size="icon" 
+                variant="outline" 
                 className="rounded-full" 
                 onClick={() => router.push('/faculty-dashboard')}
                 aria-label="Faculty Dashboard"
               >
-                <UserCheck className="h-5 w-5" />
+                <UserCheck className="h-5 w-5 mr-2" />
+                Faculty View
               </Button>
             </div>
           </header>
@@ -397,5 +397,3 @@ export default function DashboardPage() {
     </>
   );
 }
-
-    
