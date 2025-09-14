@@ -1,3 +1,4 @@
+
 // Import the functions you need from the SDKs you need
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
@@ -7,14 +8,14 @@ import { getAuth } from "firebase/auth";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
-    apiKey: "AIzaSyD3Lnwq5cpOdLbaiNzopKJ4_863liUW6QY",
-    authDomain: "time-table-ace.firebaseapp.com",
-    projectId: "time-table-ace",
-    storageBucket: "time-table-ace.firebasestorage.app",
-    messagingSenderId: "703126298144",
-    appId: "1:703126298144:web:da0ea4e3f69bf0de8ea645",
-    measurementId: "G-2Q58V5KHDS"
-  };
+  "projectId": "studio-6470969464-12940",
+  "appId": "1:436850140289:web:4175bcd1a9b563e1d75980",
+  "storageBucket": "studio-6470969464-12940.firebasestorage.app",
+  "apiKey": "AIzaSyAvtyP9Rji0r4MNqp8t_yHhzj3J0cV1YJI",
+  "authDomain": "studio-6470969464-12940.firebaseapp.com",
+  "measurementId": "",
+  "messagingSenderId": "436850140289"
+};
 
 // Initialize Firebase
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();

@@ -18,7 +18,7 @@ import { FindAndAssignSubstituteInputSchema, FindAndAssignSubstituteOutputSchema
 let app: App;
 if (!getApps().length) {
     app = initializeApp({
-        projectId: "time-table-ace",
+        projectId: "studio-6470969464-12940",
     });
 } else {
     app = getApps()[0];
