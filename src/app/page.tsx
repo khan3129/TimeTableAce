@@ -60,13 +60,16 @@ export default function DashboardPage() {
   const { user, userRole, loading } = useAuth();
 
    useEffect(() => {
+    // Wait until loading is false before making a decision
     if (!loading) {
       if (!user) {
+        // If no user, redirect to login
         router.push('/login');
       } else if (userRole && userRole !== 'Admin') {
         // If user is not an admin, redirect them
         router.push('/faculty-dashboard'); 
       }
+      // If user is an Admin, do nothing and let the page render
     }
   }, [user, userRole, loading, router]);
 
