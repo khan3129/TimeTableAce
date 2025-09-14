@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Bell, Book, Building, Calendar, Database, Home, Users, UserCheck } from "lucide-react";
+import { Bell, Book, Building, Calendar, Database, Users, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DashboardStats } from "@/components/dashboard-stats";
 import { TimetableDisplay } from "@/components/timetable-display";
@@ -23,17 +23,16 @@ import { FacultyDetailDialog } from "@/components/faculty-detail-dialog";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
-type NavItem = "Dashboard" | "Faculties" | "Rooms" | "Batches" | "Subjects" | "Timetable" | "Faculty Dashboard";
+type NavItem = "Dashboard" | "Faculties" | "Rooms" | "Batches" | "Subjects" | "Timetable";
 type TimetableState = "form" | "generating" | "success" | "conflict" | "error";
 
 const navIcons: Record<NavItem, React.ElementType> = {
-  Dashboard: Home,
+  Dashboard: Users,
   Faculties: Users,
   Rooms: Building,
   Batches: Users,
   Subjects: Book,
   Timetable: Calendar,
-  "Faculty Dashboard": UserCheck,
 };
 
 export default function DashboardPage() {
@@ -173,12 +172,16 @@ export default function DashboardPage() {
 
   const saveTimetable = async (batchedGrid: BatchedTimetable, days: number, periods: number) => {
     try {
-      // Create a savable version of the timetable
-      const savableTimetable: Record<string, (TimetableSlot | null)[][]> = {};
+      // Create a Firestore-compatible version of the timetable
+      const savableTimetable: Record<string, Record<string, (TimetableSlot | null)[]>> = {};
+
       for (const batchName in batchedGrid) {
-        savableTimetable[batchName] = batchedGrid[batchName].map(day => 
-          day.map(slot => slot ? { ...slot } : null)
-        );
+        savableTimetable[batchName] = {};
+        batchedGrid[batchName].forEach((daySlots, dayIndex) => {
+          // Convert each slot to a plain object or null
+          const serializableDaySlots = daySlots.map(slot => slot ? { ...slot } : null);
+          savableTimetable[batchName][`day${dayIndex}`] = serializableDaySlots;
+        });
       }
 
       await setDoc(doc(db, "timetables", "latest"), {
@@ -335,7 +338,6 @@ export default function DashboardPage() {
             </div>
             <nav className="flex flex-col items-center gap-2">
               {(Object.keys(navIcons) as NavItem[]).map((item) => {
-                if (item === "Faculty Dashboard") return null;
                 const Icon = navIcons[item];
                 const handleNavClick = () => {
                     setActiveNav(item);
