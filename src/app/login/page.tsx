@@ -35,28 +35,35 @@ export default function LoginPage() {
       if (userDoc.exists()) {
         const userData = userDoc.data();
         if (userData.role === "Admin") {
-           window.location.href = "/";
+           router.push("/");
         } else if (userData.role === "Faculty") {
-           window.location.href = "/faculty-dashboard";
+           router.push("/faculty-dashboard");
         } else {
           // Default redirect if role is not set or unexpected
-          window.location.href = "/";
+          router.push("/");
         }
       } else {
-        throw new Error("User role not found.");
+        // This can happen if a user is authenticated but has no role document.
+        // It's a potential error state, so we log them out and show an error.
+         await auth.signOut();
+         throw new Error("User role not found. Please contact an administrator.");
       }
     } catch (error: any) {
       console.error(error);
       let errorMessage = "An unexpected error occurred. Please try again.";
-      switch (error.code) {
-          case 'auth/user-not-found':
-          case 'auth/wrong-password':
-          case 'auth/invalid-credential':
-              errorMessage = "Invalid email or password. Please try again.";
-              break;
-          case 'auth/too-many-requests':
-              errorMessage = "Too many login attempts. Please try again later.";
-              break;
+      if (error.message.includes("User role not found")) {
+        errorMessage = error.message;
+      } else {
+          switch (error.code) {
+              case 'auth/user-not-found':
+              case 'auth/wrong-password':
+              case 'auth/invalid-credential':
+                  errorMessage = "Invalid email or password. Please try again.";
+                  break;
+              case 'auth/too-many-requests':
+                  errorMessage = "Too many login attempts. Please try again later.";
+                  break;
+          }
       }
       toast({
         title: "Login Failed",
