@@ -15,12 +15,6 @@ import { z } from 'zod';
 import { findAndAssignSubstitute } from './find-and-assign-substitute-flow';
 import { ProcessLeaveRequestInputSchema, ProcessLeaveRequestOutputSchema, type LeaveRequest, type TimetableSlot } from '@/lib/types';
 
-// Helper function to deep clone the timetable data without lodash
-function cloneTimetable<T>(data: T): T {
-    return JSON.parse(JSON.stringify(data));
-}
-
-
 export async function processLeaveRequest(input: z.infer<typeof ProcessLeaveRequestInputSchema>): Promise<z.infer<typeof ProcessLeaveRequestOutputSchema>> {
     return processLeaveRequestFlow(input);
 }
@@ -71,7 +65,8 @@ const processLeaveRequestFlow = ai.defineFlow(
                     
                     const timetableData = timetableDoc.data()!;
                     const originalTimetable = timetableData.timetable as Record<string, Record<string, (TimetableSlot | null)[]>>;
-                    const newTimetable = cloneTimetable(originalTimetable);
+                    // Use standard JSON methods for deep cloning instead of lodash
+                    const newTimetable = JSON.parse(JSON.stringify(originalTimetable));
                     
                     const dayKey = `day${leaveRequest.day}`;
                     
