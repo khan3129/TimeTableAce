@@ -28,11 +28,9 @@ const findAndAssignSubstituteFlow = ai.defineFlow(
     const { facultyId, facultyName, subject, day, period, batch } = input;
     
     try {
-        // 1. Fetch all faculties
         const facultiesSnapshot = await db.collection("faculties").get();
         const allFaculties = facultiesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Faculty));
         
-        // 2. Fetch the current timetable to check for availability
         const timetableDocRef = db.collection("timetables").doc("latest");
         const timetableDoc = await timetableDocRef.get();
         
@@ -42,15 +40,11 @@ const findAndAssignSubstituteFlow = ai.defineFlow(
         const timetableData = timetableDoc.data()!;
         const timetable = timetableData.timetable as Record<string, Record<string, (TimetableSlot | null)[]>>;
         
-        // 3. Find a potential substitute
         let substitute: Faculty | null = null;
         for (const potentialSub of allFaculties) {
-            // Rule 1: Cannot be the same person
             if (potentialSub.id === facultyId) continue;
-            // Rule 2: Must be qualified for the subject
             if (!potentialSub.subjects.includes(subject)) continue;
 
-            // Rule 3: Must be free at that time slot
             let isFree = true;
             for (const batchName in timetable) {
                 const daySlots = timetable[batchName]?.[`day${day}`] || [];
@@ -63,14 +57,13 @@ const findAndAssignSubstituteFlow = ai.defineFlow(
             if (!isFree) continue;
 
             substitute = potentialSub;
-            break; // Found one
+            break; 
         }
 
         if (!substitute) {
             return { success: false, message: "No replacement faculty available for this slot." };
         }
         
-        // 4. Return the substitute details. The calling flow will handle the database transaction.
         return { 
             success: true, 
             message: "Substitute found successfully.", 

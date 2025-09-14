@@ -39,13 +39,11 @@ const processLeaveRequestFlow = ai.defineFlow(
 
             if (action === 'reject') {
                 await leaveRequestRef.update({ status: 'rejected' });
-                // TODO: Optionally send a notification to the faculty
                 return { success: true, message: "Leave request rejected." };
             }
 
             // --- Approval Logic ---
             if (action === 'approve') {
-                // 1. Find a substitute using the other flow
                 const substituteResult = await findAndAssignSubstitute({
                     facultyId: leaveRequest.facultyId,
                     facultyName: leaveRequest.facultyName,
@@ -59,7 +57,6 @@ const processLeaveRequestFlow = ai.defineFlow(
                     return { success: false, message: substituteResult.message };
                 }
 
-                // 2. If substitute found, update timetable and leave request in a transaction
                 const timetableRef = db.collection("timetables").doc("latest");
                 
                 await db.runTransaction(async (transaction) => {
