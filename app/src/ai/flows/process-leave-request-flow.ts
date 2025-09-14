@@ -118,6 +118,10 @@ const processLeaveRequestFlow = ai.defineFlow(
         } catch (error: any) {
             console.error("Error processing leave request:", error);
             const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
+            // Provide a more specific error message for auth issues.
+            if (errorMessage.includes('PERMISSION_DENIED') || errorMessage.includes('UNAUTHENTICATED')) {
+                return { success: false, message: "Authentication error: Could not connect to the database. Please check server credentials." };
+            }
             return { success: false, message: `Transaction failed: ${errorMessage}` };
         }
     }
