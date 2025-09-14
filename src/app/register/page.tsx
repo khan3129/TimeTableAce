@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useRouter } from "next/navigation";
 import { createUserWithEmailAndPassword } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
+import { doc, setDoc, collection, query, where, getDocs, writeBatch } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,7 +19,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
@@ -50,35 +49,67 @@ export default function RegisterPage() {
   const onSubmit = async (data: RegisterFormValues) => {
     setIsLoading(true);
     try {
+      // ---- Faculty Registration Validation ----
+      if (data.role === 'Faculty') {
+        const facultiesRef = collection(db, "faculties");
+        const q = query(facultiesRef, where("email", "==", data.email));
+        const querySnapshot = await getDocs(q);
+
+        if (querySnapshot.empty) {
+          toast({
+            title: "Registration Failed",
+            description: "This email is not registered as a faculty member. Please contact an admin.",
+            variant: "destructive",
+          });
+          setIsLoading(false);
+          return;
+        }
+
+        const facultyDoc = querySnapshot.docs[0];
+        if (facultyDoc.data().uid) {
+            toast({
+                title: "Registration Failed",
+                description: "This faculty account has already been registered. Please log in instead.",
+                variant: "destructive",
+            });
+            setIsLoading(false);
+            return;
+        }
+      }
+      // ---- End Faculty Validation ----
+
       // 1. Create user in Firebase Auth
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
+      
+      const batch = writeBatch(db);
 
-      // 2. Save user role in Firestore
-      await setDoc(doc(db, "users", user.uid), {
+      // 2. Save user role in Firestore `users` collection
+      const userDocRef = doc(db, "users", user.uid);
+      batch.set(userDocRef, {
         uid: user.uid,
         email: user.email,
         role: data.role,
         createdAt: new Date(),
       });
       
-      // Optionally, add user to 'faculties' collection if role is Faculty
+      // 3. If faculty, link the UID to the existing faculty document
       if (data.role === 'Faculty') {
-        // This is a basic entry. You might want a more detailed form for this.
-        await setDoc(doc(db, "faculties", user.uid), {
-            name: user.email?.split('@')[0] || "New Faculty", // Default name
-            email: user.email,
-            subjects: [] // Initially no subjects
-        });
+        const facultiesRef = collection(db, "faculties");
+        const q = query(facultiesRef, where("email", "==", data.email));
+        const querySnapshot = await getDocs(q);
+        const facultyDoc = querySnapshot.docs[0];
+        batch.update(facultyDoc.ref, { uid: user.uid });
       }
 
+      await batch.commit();
 
       toast({
         title: "Registration Successful",
         description: "Your account has been created.",
       });
 
-      // 3. Redirect to appropriate page
+      // 4. Redirect to appropriate page
        if (data.role === 'Faculty') {
           router.push("/faculty-dashboard");
         } else if (data.role === 'Admin') {

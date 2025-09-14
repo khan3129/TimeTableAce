@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useRouter } from "next/navigation";
 import { signInWithEmailAndPassword } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import {
@@ -49,7 +49,7 @@ export default function LoginPage() {
       const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
 
-      // Check user role from Firestore
+      // Check user role from Firestore `users` collection
       const userDocRef = doc(db, "users", user.uid);
       const userDoc = await getDoc(userDocRef);
 
@@ -71,10 +71,10 @@ export default function LoginPage() {
         }
 
       } else {
-        // Handle case where user doc doesn't exist but auth user does
+         // This case might happen if user was created in Auth but not in Firestore db.
          toast({
           title: "Login Failed",
-          description: "User role not found. Please contact support.",
+          description: "User profile not found. Please contact support.",
           variant: "destructive",
         });
         auth.signOut();
@@ -83,7 +83,7 @@ export default function LoginPage() {
     } catch (error: any) {
       console.error("Login failed:", error);
       let description = "An unexpected error occurred.";
-      if (error.code === 'auth/invalid-credential') {
+      if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
         description = "Invalid email or password. Please try again.";
       } else {
         description = error.message;
