@@ -15,7 +15,7 @@ import { FacultiesManager } from "@/components/faculties-manager";
 import { RoomsManager } from "@/components/rooms-manager";
 import { BatchesManager } from "@/components/batches-manager";
 import { SubjectsManager } from "@/components/subjects-manager";
-import { collection, onSnapshot, doc, setDoc, writeBatch, getDocs } from "firebase/firestore";
+import { collection, onSnapshot, doc, setDoc, writeBatch, getDocs, getDoc } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { GlobalSearch, type SearchResult } from "@/components/global-search";
@@ -23,8 +23,6 @@ import { FacultyDetailDialog } from "@/components/faculty-detail-dialog";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import Link from "next/link";
-
 
 type NavItem = "Dashboard" | "Faculties" | "Rooms" | "Batches" | "Subjects" | "Timetable" | "Faculty Dashboard";
 type TimetableState = "form" | "generating" | "success" | "conflict" | "error";
@@ -61,23 +59,34 @@ export default function DashboardPage() {
 
   const [user, setUser] = useState<User | null>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         setUser(user);
+        // Check user role
+        const userDocRef = doc(db, "users", user.uid);
+        const userDoc = await getDoc(userDocRef);
+        if (userDoc.exists() && userDoc.data().role === 'Admin') {
+          setIsAdmin(true);
+        } else {
+          // If not admin, redirect them from this page
+          toast({ title: "Access Denied", description: "You must be an admin to view this page.", variant: "destructive" });
+          router.push("/login");
+        }
       } else {
         router.push("/login");
       }
       setLoadingAuth(false);
     });
     return () => unsubscribe();
-  }, [router]);
+  }, [router, toast]);
 
 
   useEffect(() => {
-    if (!user) return; // Don't fetch if user isn't logged in
+    if (!user || !isAdmin) return; // Don't fetch if user isn't logged in or not admin
 
     const unsubFaculties = onSnapshot(collection(db, "faculties"), (snapshot) => {
       setFaculties(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Faculty)));
@@ -105,7 +114,7 @@ export default function DashboardPage() {
       unsubBatches();
       unsubSubjects();
     };
-  }, [user]);
+  }, [user, isAdmin]);
 
   const handleLogout = async () => {
     try {
@@ -341,7 +350,6 @@ export default function DashboardPage() {
       case "Subjects":
         return <SubjectsManager highlightedId={highlightedItemId} />;
       case "Faculty Dashboard":
-        // This case is now handled by the onClick handler, but we keep it here to avoid rendering anything else.
         return null;
       default:
         return (
@@ -352,7 +360,7 @@ export default function DashboardPage() {
     }
   };
 
-  if (loadingAuth || !user) {
+  if (loadingAuth || !user || !isAdmin) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />

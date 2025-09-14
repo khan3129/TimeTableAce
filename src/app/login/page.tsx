@@ -7,7 +7,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useRouter } from "next/navigation";
 import { signInWithEmailAndPassword } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { doc, getDoc } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -45,12 +46,40 @@ export default function LoginPage() {
   const onSubmit = async (data: LoginFormValues) => {
     setIsLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, data.email, data.password);
-      toast({
-        title: "Login Successful",
-        description: "Welcome back!",
-      });
-      router.push("/");
+      const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
+      const user = userCredential.user;
+
+      // Check user role from Firestore
+      const userDocRef = doc(db, "users", user.uid);
+      const userDoc = await getDoc(userDocRef);
+
+      if (userDoc.exists()) {
+        const userData = userDoc.data();
+        toast({
+          title: "Login Successful",
+          description: `Welcome back, ${userData.role}!`,
+        });
+
+        // Redirect based on role
+        if (userData.role === 'Faculty') {
+          router.push("/faculty-dashboard");
+        } else if (userData.role === 'Admin') {
+          router.push("/");
+        } else {
+           // Redirect students to a placeholder page for now
+           router.push("/student-dashboard");
+        }
+
+      } else {
+        // Handle case where user doc doesn't exist but auth user does
+         toast({
+          title: "Login Failed",
+          description: "User role not found. Please contact support.",
+          variant: "destructive",
+        });
+        auth.signOut();
+      }
+
     } catch (error: any) {
       console.error("Login failed:", error);
       let description = "An unexpected error occurred.";
