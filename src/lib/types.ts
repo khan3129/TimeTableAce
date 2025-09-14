@@ -1,10 +1,11 @@
 
+import { z } from 'zod';
 
 export interface TimetableInput {
   faculties: Faculty[];
-  rooms: string[];
-  batches: string[];
-  subjects: string[];
+  rooms: Room[];
+  batches: Batch[];
+  subjects: Subject[];
   periodsPerDay: number;
   daysPerWeek: number;
 }
@@ -14,6 +15,8 @@ export interface TimetableSlot {
   faculty: string;
   room: string;
   batch: string;
+  day: number;
+  period: number;
 }
 
 // Day -> Period -> Slot
@@ -26,7 +29,6 @@ export type BatchedTimetable = Record<string, TimetableGrid>;
 export interface TimetableResult {
   status: 'success';
   timetable: BatchedTimetable;
-  rooms: string[];
   warnings: string[];
   periodsPerDay: number;
   daysPerWeek: number;
@@ -71,3 +73,20 @@ export interface Subject {
   code: string;
   credits: number;
 }
+
+// Schema and types for the findAndAssignSubstitute flow
+export const FindAndAssignSubstituteInputSchema = z.object({
+  facultyId: z.string().describe("The ID of the faculty member requesting leave."),
+  facultyName: z.string().describe("The name of the faculty member requesting leave."),
+  subject: z.string().describe("The subject of the class that needs a substitute."),
+  day: z.number().describe("The day index of the class (0 for Monday, etc.)."),
+  period: z.number().describe("The period index of the class."),
+});
+export type FindAndAssignSubstituteInput = z.infer<typeof FindAndAssignSubstituteInputSchema>;
+
+export const FindAndAssignSubstituteOutputSchema = z.object({
+  success: z.boolean().describe("Whether the operation was successful."),
+  message: z.string().describe("A message detailing the outcome."),
+  substituteName: z.string().optional().describe("The name of the assigned substitute faculty."),
+});
+export type FindAndAssignSubstituteOutput = z.infer<typeof FindAndAssignSubstituteOutputSchema>;

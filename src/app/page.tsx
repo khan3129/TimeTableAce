@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Bell, Book, Building, Calendar, Database, Home, Users, LogOut } from "lucide-react";
+import { Bell, Book, Building, Calendar, Database, Home, Users, LogOut, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DashboardStats } from "@/components/dashboard-stats";
 import { TimetableDisplay } from "@/components/timetable-display";
@@ -23,9 +23,10 @@ import { FacultyDetailDialog } from "@/components/faculty-detail-dialog";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
+import Link from "next/link";
 
 
-type NavItem = "Dashboard" | "Faculties" | "Rooms" | "Batches" | "Subjects" | "Timetable";
+type NavItem = "Dashboard" | "Faculties" | "Rooms" | "Batches" | "Subjects" | "Timetable" | "Faculty Dashboard";
 type TimetableState = "form" | "generating" | "success" | "conflict" | "error";
 
 const navIcons: Record<NavItem, React.ElementType> = {
@@ -35,6 +36,7 @@ const navIcons: Record<NavItem, React.ElementType> = {
   Batches: Users,
   Subjects: Book,
   Timetable: Calendar,
+  "Faculty Dashboard": UserCheck,
 };
 
 export default function DashboardPage() {
@@ -45,9 +47,9 @@ export default function DashboardPage() {
   const { toast } = useToast();
 
   const [faculties, setFaculties] = useState<Faculty[]>([]);
-  const [rooms, setRooms] = useState<string[]>([]);
-  const [batches, setBatches] = useState<string[]>([]);
-  const [subjects, setSubjects] = useState<string[]>([]);
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
   const [isLoadingResources, setIsLoadingResources] = useState(true);
 
   const [highlightedItemId, setHighlightedItemId] = useState<string | null>(null);
@@ -81,20 +83,20 @@ export default function DashboardPage() {
       setFaculties(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Faculty)));
     });
     const unsubRooms = onSnapshot(collection(db, "rooms"), (snapshot) => {
-      setRooms(snapshot.docs.map(doc => (doc.data() as Room).name));
+      setRooms(snapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as Room)));
     });
     const unsubBatches = onSnapshot(collection(db, "batches"), (snapshot) => {
-      setBatches(snapshot.docs.map(doc => (doc.data() as Batch).name));
+      setBatches(snapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as Batch)));
     });
     const unsubSubjects = onSnapshot(collection(db, "subjects"), (snapshot) => {
-      setSubjects(snapshot.docs.map(doc => (doc.data() as Subject).name));
+      setSubjects(snapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as Subject)));
     });
 
     Promise.all([
-      new Promise(res => onSnapshot(collection(db, "faculties"), res)),
-      new Promise(res => onSnapshot(collection(db, "rooms"), res)),
-      new Promise(res => onSnapshot(collection(db, "batches"), res)),
-      new Promise(res => onSnapshot(collection(db, "subjects"), res)),
+      getDocs(collection(db, "faculties")),
+      getDocs(collection(db, "rooms")),
+      getDocs(collection(db, "batches")),
+      getDocs(collection(db, "subjects")),
     ]).then(() => setIsLoadingResources(false));
     
     return () => {
@@ -205,15 +207,22 @@ export default function DashboardPage() {
 
   const saveTimetable = async (batchedGrid: BatchedTimetable, days: number, periods: number) => {
     try {
-      // Flatten all schedules from all batches for saving
-      const flatSchedule = Object.values(batchedGrid).flatMap(grid => grid.flat(2).filter(Boolean));
-      
+      // Create a savable version of the timetable
+      const savableTimetable: Record<string, (TimetableSlot | null)[][]> = {};
+      for (const batchName in batchedGrid) {
+        savableTimetable[batchName] = batchedGrid[batchName].map(day => 
+          day.map(slot => slot ? { ...slot } : null)
+        );
+      }
+
       await setDoc(doc(db, "timetables", "latest"), {
-        schedule: flatSchedule,
+        timetable: savableTimetable,
         createdAt: new Date(),
         daysPerWeek: days,
         periodsPerDay: periods,
+        batches: Object.keys(batchedGrid),
       });
+
       toast({
         title: "Timetable Saved",
         description: "The latest timetable has been saved successfully.",
@@ -286,7 +295,6 @@ export default function DashboardPage() {
         if (generationResult?.status === 'success') {
           return <TimetableDisplay 
             timetable={generationResult.timetable} 
-            rooms={generationResult.rooms}
             warnings={generationResult.warnings}
             daysPerWeek={generationResult.daysPerWeek}
             periodsPerDay={generationResult.periodsPerDay}
@@ -332,6 +340,9 @@ export default function DashboardPage() {
         return <BatchesManager highlightedId={highlightedItemId} />;
       case "Subjects":
         return <SubjectsManager highlightedId={highlightedItemId} />;
+      case "Faculty Dashboard":
+        router.push("/faculty-dashboard");
+        return null;
       default:
         return (
           <div className="flex items-center justify-center h-full">
