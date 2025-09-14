@@ -14,6 +14,7 @@ import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { findAndAssignSubstitute } from './find-and-assign-substitute-flow';
 import { ProcessLeaveRequestInputSchema, ProcessLeaveRequestOutputSchema, type LeaveRequest, type TimetableSlot } from '@/lib/types';
+import {cloneDeep} from 'lodash';
 
 // Initialize Firebase Admin SDK
 let app: App;
@@ -80,25 +81,28 @@ const processLeaveRequestFlow = ai.defineFlow(
                     
                     const timetableData = timetableDoc.data()!;
                     // The structure is timetable -> batchName -> dayKey -> periodsArray
-                    const timetable = timetableData.timetable as Record<string, Record<string, (TimetableSlot | null)[]>>;
+                    const originalTimetable = timetableData.timetable as Record<string, Record<string, (TimetableSlot | null)[]>>;
+                    const newTimetable = cloneDeep(originalTimetable); // Use cloneDeep to avoid mutation issues
                     
                     // Correctly locate the slot to update
                     const dayKey = `day${leaveRequest.day}`;
-                    const daySlots = timetable[leaveRequest.batch]?.[dayKey];
-                    if (!daySlots) {
-                        throw new Error(`Day schedule not found for batch ${leaveRequest.batch} on Day ${leaveRequest.day + 1}.`);
-                    }
-                    const slotToUpdate = daySlots[leaveRequest.period];
+                    const daySlots = newTimetable[leaveRequest.batch]?.[dayKey];
                     
-                    if (!slotToUpdate || slotToUpdate.faculty !== leaveRequest.facultyName) {
-                         throw new Error(`Timetable slot for batch ${leaveRequest.batch} on Day ${leaveRequest.day + 1}, Period ${leaveRequest.period + 1} does not match the leave request.`);
+                    if (!daySlots || !daySlots[leaveRequest.period]) {
+                         throw new Error(`Timetable slot for batch ${leaveRequest.batch} on Day ${leaveRequest.day + 1}, Period ${leaveRequest.period + 1} could not be found.`);
+                    }
+                    
+                    const slotToUpdate = daySlots[leaveRequest.period]!;
+
+                    if (slotToUpdate.faculty !== leaveRequest.facultyName) {
+                         throw new Error(`Timetable slot faculty (${slotToUpdate.faculty}) does not match the leave request faculty (${leaveRequest.facultyName}).`);
                     }
                     
                     // Update the faculty in the specific slot
                     slotToUpdate.faculty = substituteResult.substituteName!;
                     
                     // Write the entire updated timetable object back to Firestore
-                    transaction.update(timetableRef, { timetable });
+                    transaction.update(timetableRef, { timetable: newTimetable });
                     
                     // Update the leave request status and substitute details
                     transaction.update(leaveRequestRef, {
