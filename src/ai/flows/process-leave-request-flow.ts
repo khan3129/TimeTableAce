@@ -84,18 +84,22 @@ const processLeaveRequestFlow = ai.defineFlow(
                     const originalTimetable = timetableData.timetable as Record<string, Record<string, (TimetableSlot | null)[]>>;
                     const newTimetable = cloneDeep(originalTimetable); // Use cloneDeep to avoid mutation issues
                     
-                    // Correctly locate the slot to update
                     const dayKey = `day${leaveRequest.day}`;
-                    const daySlots = newTimetable[leaveRequest.batch]?.[dayKey];
                     
-                    if (!daySlots || !daySlots[leaveRequest.period]) {
-                         throw new Error(`Timetable slot for batch ${leaveRequest.batch} on Day ${leaveRequest.day + 1}, Period ${leaveRequest.period + 1} could not be found.`);
+                    if (!newTimetable[leaveRequest.batch] || !newTimetable[leaveRequest.batch][dayKey]) {
+                        throw new Error(`Timetable structure is missing for batch '${leaveRequest.batch}' on '${dayKey}'.`);
+                    }
+                    
+                    const daySlots = newTimetable[leaveRequest.batch][dayKey];
+
+                    if (!daySlots || leaveRequest.period >= daySlots.length || !daySlots[leaveRequest.period]) {
+                         throw new Error(`Timetable slot for batch ${leaveRequest.batch} on Day ${leaveRequest.day + 1}, Period ${leaveRequest.period + 1} could not be found or is empty.`);
                     }
                     
                     const slotToUpdate = daySlots[leaveRequest.period]!;
 
                     if (slotToUpdate.faculty !== leaveRequest.facultyName) {
-                         throw new Error(`Timetable slot faculty (${slotToUpdate.faculty}) does not match the leave request faculty (${leaveRequest.facultyName}).`);
+                         throw new Error(`Timetable slot faculty mismatch. Expected '${leaveRequest.facultyName}' but found '${slotToUpdate.faculty}'.`);
                     }
                     
                     // Update the faculty in the specific slot
