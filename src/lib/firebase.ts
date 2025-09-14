@@ -8,13 +8,13 @@ import { getAuth } from "firebase/auth";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
-  "projectId": "studio-6470969464-12940",
-  "appId": "1:436850140289:web:4175bcd1a9b563e1d75980",
-  "storageBucket": "studio-6470969464-12940.firebasestorage.app",
-  "apiKey": "AIzaSyAvtyP9Rji0r4MNqp8t_yHhzj3J0cV1YJI",
-  "authDomain": "studio-6470969464-12940.firebaseapp.com",
-  "measurementId": "",
-  "messagingSenderId": "436850140289"
+  apiKey: "AIzaSyAvtyP9Rji0r4MNqp8t_yHhzj3J0cV1YJI",
+  authDomain: "studio-6470969464-12940.firebaseapp.com",
+  projectId: "studio-6470969464-12940",
+  storageBucket: "studio-6470969464-12940.appspot.com",
+  messagingSenderId: "436850140289",
+  appId: "1:436850140289:web:4175bcd1a9b563e1d75980",
+  measurementId: ""
 };
 
 // Initialize Firebase
