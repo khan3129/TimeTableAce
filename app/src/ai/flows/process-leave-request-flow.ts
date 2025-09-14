@@ -16,8 +16,8 @@ import { findAndAssignSubstitute } from './find-and-assign-substitute-flow';
 import { ProcessLeaveRequestInputSchema, ProcessLeaveRequestOutputSchema, type LeaveRequest, type TimetableSlot } from '@/lib/types';
 
 // Helper function to deep clone the timetable data without lodash
-function cloneTimetable(timetable: Record<string, Record<string, (TimetableSlot | null)[]>>): Record<string, Record<string, (TimetableSlot | null)[]>> {
-    return JSON.parse(JSON.stringify(timetable));
+function cloneTimetable<T>(data: T): T {
+    return JSON.parse(JSON.stringify(data));
 }
 
 
@@ -100,7 +100,7 @@ const processLeaveRequestFlow = ai.defineFlow(
                         substituteId: substituteResult.substituteId,
                         substituteName: substituteResult.substituteName,
                     });
-
+                    
                     const substituteNotificationRef = db.collection("notifications").doc();
                     transaction.set(substituteNotificationRef, {
                         userId: substituteResult.substituteId,
@@ -118,10 +118,6 @@ const processLeaveRequestFlow = ai.defineFlow(
         } catch (error: any) {
             console.error("Error processing leave request:", error);
             const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-            // Provide a more specific error message for auth issues.
-            if (errorMessage.includes('PERMISSION_DENIED') || errorMessage.includes('UNAUTHENTICATED')) {
-                return { success: false, message: "Authentication error: Could not connect to the database. Please check server credentials." };
-            }
             return { success: false, message: `Transaction failed: ${errorMessage}` };
         }
     }
