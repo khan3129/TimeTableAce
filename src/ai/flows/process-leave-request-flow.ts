@@ -79,19 +79,25 @@ const processLeaveRequestFlow = ai.defineFlow(
                     }
                     
                     const timetableData = timetableDoc.data()!;
+                    // The structure is timetable -> batchName -> dayKey -> periodsArray
                     const timetable = timetableData.timetable as Record<string, Record<string, (TimetableSlot | null)[]>>;
                     
-                    // Update the specific slot in the timetable data
+                    // Correctly locate the slot to update
                     const dayKey = `day${leaveRequest.day}`;
-                    const slotToUpdate = timetable[leaveRequest.batch]?.[dayKey]?.[leaveRequest.period];
+                    const daySlots = timetable[leaveRequest.batch]?.[dayKey];
+                    if (!daySlots) {
+                        throw new Error(`Day schedule not found for batch ${leaveRequest.batch} on Day ${leaveRequest.day + 1}.`);
+                    }
+                    const slotToUpdate = daySlots[leaveRequest.period];
                     
                     if (!slotToUpdate || slotToUpdate.faculty !== leaveRequest.facultyName) {
                          throw new Error(`Timetable slot for batch ${leaveRequest.batch} on Day ${leaveRequest.day + 1}, Period ${leaveRequest.period + 1} does not match the leave request.`);
                     }
                     
-                    slotToUpdate.faculty = substituteResult.substituteName;
+                    // Update the faculty in the specific slot
+                    slotToUpdate.faculty = substituteResult.substituteName!;
                     
-                    // Write the entire updated timetable object back
+                    // Write the entire updated timetable object back to Firestore
                     transaction.update(timetableRef, { timetable });
                     
                     // Update the leave request status and substitute details
