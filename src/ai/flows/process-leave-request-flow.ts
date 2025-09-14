@@ -17,16 +17,16 @@ import { ProcessLeaveRequestInputSchema, ProcessLeaveRequestOutputSchema, type L
 import {cloneDeep} from 'lodash';
 
 // Initialize Firebase Admin SDK
-let app: App;
-if (!getApps().length) {
-    app = initializeApp({
-        credential: applicationDefault(),
-        projectId: process.env.GCLOUD_PROJECT,
-    });
-} else {
-    app = getApps()[0];
+function getDb() {
+    if (getApps().length === 0) {
+        initializeApp({
+            credential: applicationDefault(),
+            projectId: process.env.GCLOUD_PROJECT,
+        });
+    }
+    return getFirestore();
 }
-const db = getFirestore(app);
+
 
 export async function processLeaveRequest(input: z.infer<typeof ProcessLeaveRequestInputSchema>): Promise<z.infer<typeof ProcessLeaveRequestOutputSchema>> {
     return processLeaveRequestFlow(input);
@@ -39,6 +39,7 @@ const processLeaveRequestFlow = ai.defineFlow(
         outputSchema: ProcessLeaveRequestOutputSchema,
     },
     async ({ leaveRequestId, action }) => {
+        const db = getDb();
         const leaveRequestRef = db.collection("leave_requests").doc(leaveRequestId);
         
         try {
@@ -80,9 +81,8 @@ const processLeaveRequestFlow = ai.defineFlow(
                     }
                     
                     const timetableData = timetableDoc.data()!;
-                    // The structure is timetable -> batchName -> dayKey -> periodsArray
                     const originalTimetable = timetableData.timetable as Record<string, Record<string, (TimetableSlot | null)[]>>;
-                    const newTimetable = cloneDeep(originalTimetable); // Use cloneDeep to avoid mutation issues
+                    const newTimetable = cloneDeep(originalTimetable);
                     
                     const dayKey = `day${leaveRequest.day}`;
                     
@@ -102,20 +102,16 @@ const processLeaveRequestFlow = ai.defineFlow(
                          throw new Error(`Timetable slot faculty mismatch. Expected '${leaveRequest.facultyName}' but found '${slotToUpdate.faculty}'.`);
                     }
                     
-                    // Update the faculty in the specific slot
                     slotToUpdate.faculty = substituteResult.substituteName!;
                     
-                    // Write the entire updated timetable object back to Firestore
                     transaction.update(timetableRef, { timetable: newTimetable });
                     
-                    // Update the leave request status and substitute details
                     transaction.update(leaveRequestRef, {
                         status: 'approved',
                         substituteId: substituteResult.substituteId,
                         substituteName: substituteResult.substituteName,
                     });
                     
-                     // Create a notification for the substitute
                     const substituteNotificationRef = db.collection("notifications").doc();
                     transaction.set(substituteNotificationRef, {
                         userId: substituteResult.substituteId,
@@ -133,8 +129,8 @@ const processLeaveRequestFlow = ai.defineFlow(
         } catch (error: any) {
             console.error("Error processing leave request:", error);
             
-            if (error.code === 2 || (error.message && error.message.includes('Could not refresh access token'))) {
-                 return { success: false, message: 'Authentication error: Could not connect to the database. Please try again.' };
+            if (error.code === 'permission-denied' || (error.message && error.message.includes('permission-denied'))) {
+                 return { success: false, message: 'Authentication error: Could not connect to the database. Please run "gcloud auth application-default login" in your terminal and restart the server.' };
             }
             
             const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";

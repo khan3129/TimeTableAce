@@ -15,17 +15,15 @@ import type { Faculty, TimetableSlot, FindAndAssignSubstituteInput, FindAndAssig
 import { FindAndAssignSubstituteInputSchema, FindAndAssignSubstituteOutputSchema } from '@/lib/types';
 
 // Initialize Firebase Admin SDK for server-side access
-let app: App;
-if (!getApps().length) {
-    app = initializeApp({
-        credential: applicationDefault(),
-        projectId: process.env.GCLOUD_PROJECT,
-    });
-} else {
-    app = getApps()[0];
+function getDb() {
+    if (getApps().length === 0) {
+        initializeApp({
+            credential: applicationDefault(),
+            projectId: process.env.GCLOUD_PROJECT,
+        });
+    }
+    return getFirestore();
 }
-
-const db = getFirestore(app);
 
 
 export async function findAndAssignSubstitute(input: FindAndAssignSubstituteInput): Promise<FindAndAssignSubstituteOutput> {
@@ -40,6 +38,7 @@ const findAndAssignSubstituteFlow = ai.defineFlow(
   },
   async (input) => {
     const { facultyId, facultyName, subject, day, period, batch } = input;
+    const db = getDb();
     
     try {
         // 1. Fetch all faculties
@@ -84,9 +83,7 @@ const findAndAssignSubstituteFlow = ai.defineFlow(
             return { success: false, message: "No replacement faculty available for this slot." };
         }
         
-        // 4. Update timetable (this part is now trickier, as we just return the substitute)
-        // The calling flow will handle the database transaction.
-        
+        // 4. Return the substitute details. The calling flow will handle the database transaction.
         return { 
             success: true, 
             message: "Substitute found successfully.", 
@@ -94,10 +91,10 @@ const findAndAssignSubstituteFlow = ai.defineFlow(
             substituteName: substitute.name 
         };
 
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error during substitute search: ", error);
-        if (error instanceof Error && 'code' in error && (error as any).code === 'unavailable') {
-             return { success: false, message: "Cannot connect to database. Please check your internet or Firebase config." };
+        if (error.code === 'permission-denied' || (error.message && error.message.includes('permission-denied'))) {
+            return { success: false, message: "Authentication error: Could not connect to the database. Please check server permissions." };
         }
         return { success: false, message: "A database error occurred while searching for a substitute." };
     }
