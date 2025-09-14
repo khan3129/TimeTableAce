@@ -90,9 +90,15 @@ export default function RegisterPage() {
 
     } catch (error: any) {
       console.error("Registration failed:", error);
+      let description = "An unexpected error occurred.";
+      if (error.code === 'auth/email-already-in-use') {
+        description = "This email address is already registered. Please try logging in instead.";
+      } else {
+        description = error.message;
+      }
       toast({
         title: "Registration Failed",
-        description: error.message || "An unexpected error occurred.",
+        description: description,
         variant: "destructive",
       });
     } finally {
