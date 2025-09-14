@@ -127,8 +127,6 @@ export default function DashboardPage() {
 
       const batch = writeBatch(db);
 
-      // Note: Seeding does not create Firebase Auth users.
-      // Register users via the UI to test faculty login.
       const facultiesData = [
           { name: "Maha", email: "maha@example.com", subjects: ["Calculus", "Linear Algebra"] },
           { name: "Iqbal", email: "iqbal@example.com", subjects: ["Quantum Physics", "Classical Mechanics"] },
@@ -164,16 +162,16 @@ export default function DashboardPage() {
       const roomsData = [
         { name: "Room A1", capacity: 60, type: "Lecture Hall" },
         { name: "Room A2", capacity: 60, type: "Lecture Hall" },
-        { name: "Lab B1", capacity: 30, type: "Lab" },
-        { name: "Lab B2", capacity: 30, type: "Lab" },
-        { name: "Seminar C1", capacity: 40, type: "Seminar Room" },
+        { name: "Room B1", capacity: 60, type: "Lecture Hall" },
+        { name: "Lab C1", capacity: 30, type: "Lab" },
+        { name: "Lab C2", capacity: 30, type: "Lab" },
       ];
       roomsData.forEach(data => batch.set(doc(collection(db, "rooms")), data));
 
       const batchesData = [
-        { name: "Batch Alpha", strength: 55 },
-        { name: "Batch Beta", strength: 50 },
-        { name: "Batch Gamma", strength: 58 },
+        { name: "CS Batch 1", strength: 55 },
+        { name: "Physics Batch 1", strength: 50 },
+        { name: "Math Batch 1", strength: 45 },
       ];
       batchesData.forEach(data => batch.set(doc(collection(db, "batches")), data));
 
