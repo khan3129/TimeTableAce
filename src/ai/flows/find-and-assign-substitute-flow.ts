@@ -9,13 +9,23 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { getFirestore, collection, getDocs, doc, writeBatch, query, where, Timestamp } from 'firebase/firestore';
-import { app } from '@/lib/firebase'; // Use configured app
+import { initializeApp, getApps, App } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 import type { Faculty, TimetableSlot, FindAndAssignSubstituteInput, FindAndAssignSubstituteOutput } from '@/lib/types';
 import { FindAndAssignSubstituteInputSchema, FindAndAssignSubstituteOutputSchema } from '@/lib/types';
 
+// Initialize Firebase Admin SDK
+let app: App;
+if (!getApps().length) {
+    app = initializeApp({
+        projectId: "time-table-ace",
+    });
+} else {
+    app = getApps()[0];
+}
 
 const db = getFirestore(app);
+
 
 export async function findAndAssignSubstitute(input: FindAndAssignSubstituteInput): Promise<FindAndAssignSubstituteOutput> {
   return findAndAssignSubstituteFlow(input);
@@ -32,17 +42,17 @@ const findAndAssignSubstituteFlow = ai.defineFlow(
     const timeSlotKey = `${day}-${period}`;
 
     // 1. Fetch all faculties
-    const facultiesSnapshot = await getDocs(collection(db, "faculties"));
+    const facultiesSnapshot = await db.collection("faculties").get();
     const allFaculties = facultiesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Faculty));
     
     // 2. Fetch the current timetable to check for availability
-    const timetableDocRef = doc(db, "timetables", "latest");
-    const timetableDoc = await getDocs(query(collection(db, "timetables"), where("__name__", "==", "latest")));
+    const timetableDocRef = db.collection("timetables").doc("latest");
+    const timetableDoc = await timetableDocRef.get();
     
-    if (timetableDoc.empty) {
+    if (!timetableDoc.exists) {
         return { success: false, message: "Latest timetable not found." };
     }
-    const timetableData = timetableDoc.docs[0].data();
+    const timetableData = timetableDoc.data()!;
     const timetable = timetableData.timetable as Record<string, (TimetableSlot | null)[][]>;
     
     // 3. Find a potential substitute
@@ -74,7 +84,7 @@ const findAndAssignSubstituteFlow = ai.defineFlow(
     
     // 4. Update timetable and create leave/notification records in a transaction (batch write)
     try {
-        const batch = writeBatch(db);
+        const batch = db.batch();
 
         // Find the original slot to update
         let originalSlot: TimetableSlot | null = null;
@@ -99,7 +109,7 @@ const findAndAssignSubstituteFlow = ai.defineFlow(
         batch.update(timetableDocRef, { timetable });
 
         // Create a leave request record
-        const leaveRequestRef = doc(collection(db, "leave_requests"));
+        const leaveRequestRef = db.collection("leave_requests").doc();
         batch.set(leaveRequestRef, {
             facultyId,
             facultyName,
@@ -108,24 +118,24 @@ const findAndAssignSubstituteFlow = ai.defineFlow(
             subject,
             day,
             period,
-            requestedAt: Timestamp.now(),
+            requestedAt: new Date(),
         });
         
         // Create a notification for the substitute
-        const substituteNotificationRef = doc(collection(db, "notifications"));
+        const substituteNotificationRef = db.collection("notifications").doc();
         batch.set(substituteNotificationRef, {
             userId: substitute.id,
             message: `You have been assigned as a substitute for ${facultyName} for ${subject} on ${timeSlotKey}.`,
-            createdAt: Timestamp.now(),
+            createdAt: new Date(),
             read: false,
         });
 
         // Create a notification for admin (using a placeholder admin ID)
-        const adminNotificationRef = doc(collection(db, "notifications"));
+        const adminNotificationRef = db.collection("notifications").doc();
         batch.set(adminNotificationRef, {
             userId: 'admin_user', // Placeholder for an admin user
             message: `${facultyName} is on leave. ${substitute.name} is substituting.`,
-            createdAt: Timestamp.now(),
+            createdAt: new Date(),
             read: false,
         });
 
@@ -134,8 +144,8 @@ const findAndAssignSubstituteFlow = ai.defineFlow(
         return { success: true, message: "Substitute assigned successfully.", substituteName: substitute.name };
 
     } catch (error) {
-        console.error("Batch write failed: ", error);
-        return { success: false, message: "Failed to update database." };
+        console.error("Error during substitute assignment transaction: ", error);
+        return { success: false, message: "A database error occurred while assigning the substitute." };
     }
   }
 );
