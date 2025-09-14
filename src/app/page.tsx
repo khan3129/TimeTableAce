@@ -125,52 +125,52 @@ export default function DashboardPage() {
       const batch = writeBatch(db);
 
       // Note: Seeding does not create Firebase Auth users.
-      // Register 'evelyn.reed@example.com' with password 'FARDEEN1234987' via the UI to test faculty login.
+      // Register users via the UI to test faculty login.
       const facultiesData = [
-        { name: "Dr. Evelyn Reed", email: "evelyn.reed@example.com", subjects: ["Quantum Physics", "Thermodynamics"] },
-        { name: "Prof. Marcus Thorne", email: "marcus.thorne@example.com", subjects: ["Organic Chemistry", "Biochemistry"] },
-        { name: "Dr. Anya Sharma", email: "anya.sharma@example.com", subjects: ["Data Structures", "Algorithms"] },
-        { name: "Prof. Ben Carter", email: "ben.carter@example.com", subjects: ["Calculus", "Linear Algebra"] },
-        { name: "Dr. Samuel Chen", email: "samuel.chen@example.com", subjects: ["Machine Learning", "Artificial Intelligence"] },
-        { name: "Prof. Olivia Kim", email: "olivia.kim@example.com", subjects: ["Classical Mechanics", "Electromagnetism"] },
+          { name: "Maha", email: "maha@example.com", subjects: ["Calculus", "Linear Algebra"] },
+          { name: "Iqbal", email: "iqbal@example.com", subjects: ["Quantum Physics", "Classical Mechanics"] },
+          { name: "Gautham", email: "gautham@example.com", subjects: ["Data Structures", "Algorithms"] },
+          { name: "Reshma", email: "reshma@example.com", subjects: ["Organic Chemistry", "Biochemistry"] },
+          { name: "Selva", email: "selva@example.com", subjects: ["Thermodynamics", "Electromagnetism"] },
+          { name: "Suriya", email: "suriya@example.com", subjects: ["Machine Learning", "Artificial Intelligence"] },
+          { name: "Bavani", email: "bavani@example.com", subjects: ["Database Systems", "Operating Systems"] },
       ];
       facultiesData.forEach(data => {
-        // Find if a user already exists for this email to link them
-        const facultyDoc = doc(collection(db, "faculties")); // Let Firestore generate ID
+        const facultyDoc = doc(collection(db, "faculties"));
         batch.set(facultyDoc, data);
       });
 
       const subjectsData = [
-        { name: "Quantum Physics", code: "PHY301", credits: 4 },
-        { name: "Thermodynamics", code: "PHY202", credits: 3 },
-        { name: "Organic Chemistry", code: "CHE201", credits: 4 },
-        { name: "Biochemistry", code: "CHE302", credits: 4 },
-        { name: "Data Structures", code: "CS201", credits: 4 },
-        { name: "Algorithms", code: "CS301", credits: 4 },
         { name: "Calculus", code: "MAT101", credits: 4 },
         { name: "Linear Algebra", code: "MAT201", credits: 3 },
+        { name: "Quantum Physics", code: "PHY301", credits: 4 },
+        { name: "Classical Mechanics", code: "PHY101", credits: 4 },
+        { name: "Data Structures", code: "CS201", credits: 4 },
+        { name: "Algorithms", code: "CS301", credits: 4 },
+        { name: "Organic Chemistry", code: "CHE201", credits: 4 },
+        { name: "Biochemistry", code: "CHE302", credits: 4 },
+        { name: "Thermodynamics", code: "PHY202", credits: 3 },
+        { name: "Electromagnetism", code: "PHY201", credits: 4 },
         { name: "Machine Learning", code: "CS401", credits: 3 },
         { name: "Artificial Intelligence", code: "CS402", credits: 3 },
-        { name: "Classical Mechanics", code: "PHY101", credits: 4 },
-        { name: "Electromagnetism", code: "PHY201", credits: 4 },
+        { name: "Database Systems", code: "CS305", credits: 3 },
+        { name: "Operating Systems", code: "CS304", credits: 3 },
       ];
       subjectsData.forEach(data => batch.set(doc(collection(db, "subjects")), data));
 
       const roomsData = [
-        { name: "Newton Hall", capacity: 100, type: "Lecture Hall" },
-        { name: "Curie Lab", capacity: 30, type: "Lab" },
-        { name: "Turing Auditorium", capacity: 200, type: "Auditorium" },
-        { name: "Feynman Room", capacity: 50, type: "Seminar Room" },
-        { name: "Pascal Hall", capacity: 80, type: "Lecture Hall" },
-        { name: "Dalton Lab", capacity: 40, type: "Lab" },
+        { name: "Room A1", capacity: 60, type: "Lecture Hall" },
+        { name: "Room A2", capacity: 60, type: "Lecture Hall" },
+        { name: "Lab B1", capacity: 30, type: "Lab" },
+        { name: "Lab B2", capacity: 30, type: "Lab" },
+        { name: "Seminar C1", capacity: 40, type: "Seminar Room" },
       ];
       roomsData.forEach(data => batch.set(doc(collection(db, "rooms")), data));
 
       const batchesData = [
-        { name: "Physics Majors 2025", strength: 50 },
-        { name: "Chemistry Majors 2025", strength: 45 },
-        { name: "Computer Science 2025", strength: 60 },
-        { name: "Mathematics Majors 2025", strength: 40 },
+        { name: "Batch Alpha", strength: 55 },
+        { name: "Batch Beta", strength: 50 },
+        { name: "Batch Gamma", strength: 58 },
       ];
       batchesData.forEach(data => batch.set(doc(collection(db, "batches")), data));
 
@@ -178,7 +178,7 @@ export default function DashboardPage() {
 
       toast({
         title: "Database Seeded!",
-        description: "Your database has been populated with initial data.",
+        description: "Your database has been populated with the new data.",
       });
     } catch (error) {
       console.error("Error seeding database: ", error);
