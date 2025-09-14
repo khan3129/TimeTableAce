@@ -63,6 +63,7 @@ export default function RegisterPage() {
         uid: user.uid,
         email: user.email,
         role: data.role,
+        name: data.name,
         createdAt: new Date(),
       });
       
