@@ -1,4 +1,3 @@
-
 "use client";
 
 import type { LeaveRequest } from "@/lib/types";

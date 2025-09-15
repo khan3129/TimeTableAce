@@ -1,17 +1,15 @@
-
 "use client";
 
 import type { LeaveRequest } from "@/lib/types";
 import { useState, useEffect } from "react";
 import { db } from "@/lib/firebase";
-import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { collection, onSnapshot, query, where, doc, updateDoc } from "firebase/firestore";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "./ui/scroll-area";
 import { Skeleton } from "./ui/skeleton";
 import { Loader2, Check, X } from "lucide-react";
-import { handleLeaveRequestAction } from "@/lib/actions";
 import { useToast } from "@/hooks/use-toast";
 
 export function LeaveRequestManager() {
@@ -24,7 +22,7 @@ export function LeaveRequestManager() {
     const q = query(collection(db, "leave_requests"), where("status", "==", "pending"));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const requestsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as LeaveRequest[];
-      requestsData.sort((a, b) => (a.requestedAt as any).seconds - (b.requestedAt as any).seconds); // Sort by oldest first
+      requestsData.sort((a, b) => (a.requestedAt as any).seconds - (b.requestedAt as any).seconds);
       setRequests(requestsData);
       setIsLoading(false);
     });
@@ -34,19 +32,17 @@ export function LeaveRequestManager() {
   const handleAction = async (leaveRequestId: string, action: 'approve' | 'reject') => {
       setIsProcessing(leaveRequestId);
       try {
-          const result = await handleLeaveRequestAction({ leaveRequestId, action });
-          if (result.success) {
-              toast({
-                  title: `Request ${action === 'approve' ? 'Approved' : 'Rejected'}`,
-                  description: result.message,
-              });
-          } else {
-               toast({
-                  title: `Action Failed`,
-                  description: result.message,
-                  variant: "destructive",
-              });
-          }
+          // Direct Firestore update instead of calling server action
+          const requestRef = doc(db, "leave_requests", leaveRequestId);
+          await updateDoc(requestRef, {
+              status: action === 'approve' ? 'approved' : 'rejected',
+              processedAt: new Date()
+          });
+          
+          toast({
+              title: `Request ${action === 'approve' ? 'Approved' : 'Rejected'}`,
+              description: `Leave request has been ${action === 'approve' ? 'approved' : 'rejected'} successfully.`,
+          });
       } catch (error) {
           console.error("Error handling leave request action:", error);
           toast({
